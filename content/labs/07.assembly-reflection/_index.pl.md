@@ -21,10 +21,10 @@ Dzięki refleksji kod może działać "na typach", których nie znał w czasie k
 
 ### Dlaczego nie używamy refleksji zawsze?
 * Wydajność -- operacje refleksji są zwykle wolniejsze niż bezpośredni kod. Warto przechowywać raz pobrane informacje (`Type`, `PropertyInfo`, `MethodInfo`) w strukturach danych.
-* Bezpieczeństwo -- przy pomocy refleksji można łamać enkapsulację (dostęp do prywatnych członków).
+* Bezpieczeństwo -- przy pomocy refleksji można łamać enkapsulację (dostęp do prywatnych składowych).
 
 ### Atrybuty
-Atrybuty dziedziczą po klasie System.Attribute i są nazywane w konwencji xxxxxAttribute. Atrybuty mogą być dodawane do różnych elementów kodu z pominięciem końcówki "Attribute". Same w sobie nie mają aktywnej funkcjonalności. Mogą przechowywać dodatkowe dane o elemencie do którego są przypisane, ale nie wykonują samoistnie żadnego kodu. Ich użyteczność pojawia się dopiero w momencie gdy użyta zostaje refleksja. Istnieją specjalne atrybuty na które wrażliwy jest kompilator (ObsoleteAttribute). 
+Atrybuty dziedziczą po klasie System.Attribute i są nazywane w konwencji xxxxxAttribute. Atrybuty mogą być dodawane do różnych elementów kodu z pominięciem końcówki "Attribute". Same w sobie nie mają aktywnej funkcjonalności. Mogą przechowywać dodatkowe dane o elemencie do którego są przypisane, ale nie wykonują samoistnie żadnego kodu. Ich użyteczność pojawia się dopiero w momencie gdy użyta zostaje refleksja. Istnieją także specjalne atrybuty, które konsumuje kompilator (np. ObsoleteAttribute). 
 ```Csharp
 class MyAttribute : Attribute
 {
