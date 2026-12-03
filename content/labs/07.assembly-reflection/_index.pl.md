@@ -6,7 +6,7 @@ weight: 70
 ## Tutorial 7: Zestawy, refleksja
 
 ## Refleksja
-Refleksja to mechanizm, który pozwala badać i manipulować informacjami o typach - ich polach, właściwościach, metodach, atrybutach itp., a także w wielu przypadkach dynamicznie wywoływać metody i tworzyć instancje w czasie wykonania.
+Refleksja to mechanizm, który pozwala badać i manipulować informacjami o typach - ich polach, właściwościach, metodach, [atrybutach](#atrybuty) itp., a także w wielu przypadkach dynamicznie wywoływać metody i tworzyć instancje w czasie wykonania.
 
 Dzięki refleksji kod może działać "na typach", których nie znał w czasie kompilacji.
 
@@ -60,5 +60,7 @@ Jednostki kodu są kompilowane w Zestawy (Assembly). Oprócz kodu pośredniego r
 ## Przykładowe zadania
 
 Wykonaj przykładowe zadanie z poprzedniego roku.
-- [Zadanie 1](https://csharp.mini.pw.edu.pl/pl/labs/99.legacy/lab08/)
-- [Zadanie 2](https://csharp.mini.pw.edu.pl/pl/labs/99.legacy/lab09/)
+- [Zadania 1 i 2](https://csharp.mini.pw.edu.pl/pl/labs/99.legacy/lab08/)
+	1. Skupione na bardzo podstawowym podejściu do refleksji, konstruowanie obiektów w interakcji z użytkownikiem. 
+	2. Bardziej ugruntowane w potrzebach projektowych, implementacja silnika do testów jednostkowych. **Bardzo zalecana jest próba implementacji od zera, bez spoglądania w kod początkowy.**
+- [Zadanie 3](https://csharp.mini.pw.edu.pl/pl/labs/99.legacy/lab09/) - Pełnowymiarowe zadanie laboratoryjne z przekroju zagadnień.
