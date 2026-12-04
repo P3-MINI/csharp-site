@@ -65,3 +65,26 @@ public ref struct Point
     public float Y { get; set; }
 }
 ```
+
+A `ref struct` implementing an interface cannot be converted to the interface type, as that would require boxing. To use it through the interface, we need a generic type parameter with the `allows ref struct` anti-constraint (C# 13). It informs the compiler that `T` may be a `ref struct`, so the generic code has to obey the same restrictions (e.g., it cannot box the value or store it in a field of a class):
+
+```csharp
+var point = new Point { X = 3, Y = 4 };
+Console.WriteLine(Describe(point)); // (3, 4)
+// IDescribable d = point;          // Compilation error: would require boxing
+
+static string Describe<T>(T value) where T : IDescribable, allows ref struct
+    => value.Describe();
+
+public interface IDescribable
+{
+    string Describe();
+}
+
+public ref struct Point : IDescribable
+{
+    public float X { get; set; }
+    public float Y { get; set; }
+    public string Describe() => $"({X}, {Y})";
+}
+```
