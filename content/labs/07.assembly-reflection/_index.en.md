@@ -60,7 +60,6 @@ Units of code are compiled into Assemblies. In addition to intermediate code of 
 
 ## Example tasks
 Do the example tasks from the last year.
-- [Zadanie 1](https://csharp.mini.pw.edu.pl/en/labs/99.legacy/lab08/)
-    1. Focused on the fundamental approach to reflection, constructing objects through interaction with the user.
-    2. More grounded in software usefulness, implementation of a unit test engine. **It is very recommended to implement the solution from nothing, without looking at the solution.**
-- [Zadanie 3](https://csharp.mini.pw.edu.pl/en/labs/99.legacy/lab09/) - Full-scale lab assignment testing knowledge subject.
+- [Task 1]({{< ref "/labs/07.assembly-reflection/example1" >}}) - Focused on the fundamental approach to reflection, constructing objects through interaction with the user.
+- [Task 2]({{< ref "/labs/07.assembly-reflection/example2" >}}) - More grounded in software usefulness, implementation of a unit test engine. **It is very recommended to implement the solution from nothing, without looking at the solution.**
+- [Task 3]({{< ref "/labs/07.assembly-reflection/example3" >}}) - Full-scale lab assignment testing knowledge subject.

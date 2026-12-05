@@ -58,9 +58,7 @@ Jednostki kodu są kompilowane w Zestawy (Assembly). Oprócz kodu pośredniego r
 - [Zasoby](https://learn.microsoft.com/en-us/dotnet/core/extensions/resources)
 
 ## Przykładowe zadania
-
 Wykonaj przykładowe zadanie z poprzedniego roku.
-- [Zadania 1 i 2](https://csharp.mini.pw.edu.pl/pl/labs/99.legacy/lab08/)
-	1. Skupione na bardzo podstawowym podejściu do refleksji, konstruowanie obiektów w interakcji z użytkownikiem. 
-	2. Bardziej ugruntowane w potrzebach projektowych, implementacja silnika do testów jednostkowych. **Bardzo zalecana jest próba implementacji od zera, bez spoglądania w kod początkowy.**
-- [Zadanie 3](https://csharp.mini.pw.edu.pl/pl/labs/99.legacy/lab09/) - Pełnowymiarowe zadanie laboratoryjne z przekroju zagadnień.
+- [Zadanie 1]({{< ref "/labs/07.assembly-reflection/example1" >}}) - Skupione na bardzo podstawowym podejściu do refleksji, konstruowanie obiektów w interakcji z użytkownikiem. 
+- [Zadanie 2]({{< ref "/labs/07.assembly-reflection/example2" >}}) - Bardziej ugruntowane w potrzebach projektowych, implementacja silnika do testów jednostkowych. **Bardzo zalecana jest próba implementacji od zera, bez spoglądania w kod początkowy.**
+- [Zadanie 3]({{< ref "/labs/07.assembly-reflection/example3" >}}) - Pełnowymiarowe zadanie laboratoryjne z przekroju zagadnień.
