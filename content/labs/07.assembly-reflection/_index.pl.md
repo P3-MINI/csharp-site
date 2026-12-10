@@ -13,7 +13,7 @@ Dzięki refleksji kod może działać "na typach", których nie znał w czasie k
 ### Kiedy używamy refleksji?
 * Gdy wchodzimy w interakcję z kodem nieznanym w trakcie kompilacji.
 	* Edytory graficzne pozwalające dostosować wartości pól w klasach napisanych przez użytkownika (np. narzędzia takie jak Unity, Unreal Engine, Godot).
-	* *Test runner* testów jednostkowe wykrywanych automatycznie (np. xUnit, MSTest, NUnit).
+	* *Test runner* testów jednostkowych wykrywanych automatycznie (np. xUnit, MSTest, NUnit).
 	* Obsługa *wtyczek* rozszerzających oprogramowanie (np. Paint.NET).
 * Implementujemy funkcjonalność dla wielu niezwiązanych ze sobą klas.
 	* Serializacja i deserializacja danych (np. System.Text.Json)
