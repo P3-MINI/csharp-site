@@ -1,25 +1,26 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-    <PropertyGroup>
-        <RollForward>LatestMajor</RollForward>
-        <OutputType>Exe</OutputType>
-        <TargetFramework>net9.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
 
-    <ItemGroup>
-      <ProjectReference Include="..\Plugin.Common\Plugin.Common.csproj" />
-    </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Plugin.Common\Plugin.Common.csproj" />
+    <ProjectReference Include="..\Plugin.Reverse\Plugin.Reverse.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Plugin.Rot13\Plugin.Rot13.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Plugin.Figgle\Plugin.Figgle.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
 
+  <Target Name="CopyPluginsToOutput" AfterTargets="Build">
     <ItemGroup>
-        <Content Include="Plugins\**\*">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Content>
+      <PluginOutputs Include="Plugins\**\*.*" />
     </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Plugins\" />
-    </ItemGroup>
+    <Copy SourceFiles="@(PluginOutputs)"
+          DestinationFiles="@(PluginOutputs->'$(OutputPath)Plugins\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>
