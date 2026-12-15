@@ -33,15 +33,6 @@ public readonly struct ColorRGB
         );
     }
 
-    public ColorRGB Clamp()
-    {
-        return new ColorRGB(
-            Math.Clamp(R, 0, 1),
-            Math.Clamp(G, 0, 1),
-            Math.Clamp(B, 0, 1)
-        );
-    }
-
     public byte R8 => (byte)(Math.Clamp(R, 0, 1) * 255);
     public byte G8 => (byte)(Math.Clamp(G, 0, 1) * 255);
     public byte B8 => (byte)(Math.Clamp(B, 0, 1) * 255);

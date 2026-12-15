@@ -1,18 +1,17 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace RayTracer;
 
-namespace RayTracer
+public sealed class RenderFrame
 {
-    public sealed class RenderFrame
-    {
-        public ColorRGB[,] Pixels { get; }
-        public int SamplesPerPixel { get; }
+    public byte[] BgraPixels { get; }
+    public int Width { get; }
+    public int Height { get; }
+    public int SamplesPerPixel { get; }
 
-        public RenderFrame(ColorRGB[,] pixels, int samplesPerPixel)
-        {
-            Pixels = pixels;
-            SamplesPerPixel = samplesPerPixel;
-        }
+    public RenderFrame(byte[] bgraPixels, int width, int height, int samplesPerPixel)
+    {
+        BgraPixels = bgraPixels;
+        Width = width;
+        Height = height;
+        SamplesPerPixel = samplesPerPixel;
     }
 }

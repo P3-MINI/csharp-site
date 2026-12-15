@@ -9,57 +9,65 @@ using global::RayTracer;
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 public partial class MainWindow : Window
 {
+    private CancellationTokenSource? _renderCts;
+    private WriteableBitmap? _renderBitmap;
+    private bool _isClosed;
+
     public MainWindow()
     {
         InitializeComponent();
     }
 
-    private WriteableBitmap CreateBitmap(ColorRGB[,] pixels)
+    private void UpdateBitmap(RenderFrame frame)
     {
-        int width = pixels.GetLength(0);
-        int height = pixels.GetLength(1);
-
-        WriteableBitmap bitmap = new WriteableBitmap(
-            new PixelSize(width, height),
-            new Avalonia.Vector(96, 96),
-            PixelFormat.Bgra8888,
-            AlphaFormat.Opaque
-        );
-
-        using (var framebuffer = bitmap.Lock())
+        if (_renderBitmap is null ||
+            _renderBitmap.PixelSize.Width != frame.Width ||
+            _renderBitmap.PixelSize.Height != frame.Height)
         {
-            byte[] row = new byte[width * 4];
+            WriteableBitmap? previousBitmap = _renderBitmap;
+            _renderBitmap = new WriteableBitmap(
+                new PixelSize(frame.Width, frame.Height),
+                new Avalonia.Vector(96, 96),
+                PixelFormat.Bgra8888,
+                AlphaFormat.Opaque
+            );
+            RenderImage.Source = _renderBitmap;
+            previousBitmap?.Dispose();
+        }
 
-            for (int y = 0; y < height; y++)
+        using (var framebuffer = _renderBitmap.Lock())
+        {
+            int rowBytes = frame.Width * 4;
+
+            if (framebuffer.RowBytes == rowBytes)
             {
-                for (int x = 0; x < width; x++)
-                {
-                    ColorRGB color = pixels[x, y];
-                    int i = x * 4;
-
-                    row[i] = color.B8;
-                    row[i + 1] = color.G8;
-                    row[i + 2] = color.R8;
-                    row[i + 3] = 255;
-                }
-
                 Marshal.Copy(
-                    row,
+                    frame.BgraPixels,
                     0,
-                    IntPtr.Add(
-                        framebuffer.Address,
-                        y * framebuffer.RowBytes
-                    ),
-                    row.Length
+                    framebuffer.Address,
+                    frame.BgraPixels.Length
                 );
+            }
+            else
+            {
+                for (int y = 0; y < frame.Height; y++)
+                {
+                    Marshal.Copy(
+                        frame.BgraPixels,
+                        y * rowBytes,
+                        IntPtr.Add(framebuffer.Address, y * framebuffer.RowBytes),
+                        rowBytes
+                    );
+                }
             }
         }
 
-        return bitmap;
+        RenderImage.InvalidateVisual();
     }
 
     private async void RenderButton_Click(
@@ -71,10 +79,15 @@ public partial class MainWindow : Window
         const int samplesPerPixel = 16;
 
         RenderButton.IsEnabled = false;
+        CancelButton.IsEnabled = true;
         RenderProgress.Value = 0;
         ProgressText.Text = "Starting render...";
 
+        _renderCts = new CancellationTokenSource();
+        CancellationToken token = _renderCts.Token;
+
         bool isCompleted = false;
+        bool isCanceled = false;
 
         try
         {
@@ -93,10 +106,11 @@ public partial class MainWindow : Window
             IProgress<RenderFrame> progress =
                 new Progress<RenderFrame>(frame =>
                 {
-                    // Display the newly generated frame and dispose the previous bitmap.
-                    var previousBitmap = RenderImage.Source as IDisposable;
-                    RenderImage.Source = CreateBitmap(frame.Pixels);
-                    previousBitmap?.Dispose();
+                    if (_isClosed || isCanceled || token.IsCancellationRequested)
+                        return;
+
+                    // Copy the pre-converted BGRA buffer into the reused bitmap.
+                    UpdateBitmap(frame);
 
                     if (isCompleted)
                         return;
@@ -114,22 +128,65 @@ public partial class MainWindow : Window
                     width,
                     height,
                     samplesPerPixel,
-                    progress
-                )
+                    progress,
+                    token
+                ),
+                token
             );
 
             isCompleted = true;
-            RenderProgress.Value = 100;
-            ProgressText.Text = "Rendering complete.";
+
+            if (!_isClosed)
+            {
+                RenderProgress.Value = 100;
+                ProgressText.Text = "Rendering complete.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            isCanceled = true;
+
+            if (!_isClosed)
+            {
+                ProgressText.Text = "Rendering canceled.";
+            }
         }
         catch (Exception ex)
         {
-            ProgressText.Text = $"Rendering failed: {ex.Message}";
+            isCanceled = true;
+
+            if (!_isClosed)
+            {
+                ProgressText.Text = $"Rendering failed: {ex.Message}";
+            }
         }
         finally
         {
-            RenderButton.IsEnabled = true;
+            _renderCts?.Dispose();
+            _renderCts = null;
+
+            if (!_isClosed)
+            {
+                RenderButton.IsEnabled = true;
+                CancelButton.IsEnabled = false;
+            }
         }
     }
-}
 
+    private void CancelButton_Click(object? sender, RoutedEventArgs e)
+    {
+        CancelButton.IsEnabled = false;
+        ProgressText.Text = "Canceling...";
+        _renderCts?.Cancel();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _isClosed = true;
+        _renderCts?.Cancel();
+        RenderImage.Source = null;
+        _renderBitmap?.Dispose();
+        _renderBitmap = null;
+        base.OnClosed(e);
+    }
+}

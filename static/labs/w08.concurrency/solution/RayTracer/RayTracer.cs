@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Numerics;
+using System.Threading;
 
 namespace RayTracer;
 
@@ -14,12 +15,12 @@ public class RayTracer
         _camera = camera;
     }
 
-
     public void RenderProgressive(
         int width,
         int height,
         int maxSamplesPerPixel,
-        IProgress<RenderFrame>? progress = null)
+        IProgress<RenderFrame>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         ColorRGB[,] accumulated = new ColorRGB[width, height];
         Random random = new Random();
@@ -28,6 +29,8 @@ public class RayTracer
         {
             for (int y = 0; y < height; y++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 for (int x = 0; x < width; x++)
                 {
                     float sampleX = x + (float)random.NextDouble();
@@ -40,19 +43,31 @@ public class RayTracer
                 }
             }
 
-            // Create a separate copy of the image for this stage.
-            ColorRGB[,] framePixels = new ColorRGB[width, height];
-
-            for (int y = 0; y < height; y++)
+            if (progress is not null)
             {
-                for (int x = 0; x < width; x++)
-                {
-                    framePixels[x, y] =
-                        accumulated[x, y] * (1.0f / sample);
-                }
-            }
+                // Convert accumulated colors to a separate BGRA byte buffer on the worker thread.
+                byte[] bgraPixels = new byte[width * height * 4];
+                float invSample = 1.0f / sample;
 
-            progress?.Report(new RenderFrame(framePixels, sample));
+                for (int y = 0; y < height; y++)
+                {
+                    int rowOffset = y * width * 4;
+
+                    for (int x = 0; x < width; x++)
+                    {
+                        ColorRGB color = accumulated[x, y] * invSample;
+                        int offset = rowOffset + x * 4;
+
+                        bgraPixels[offset] = color.B8;
+                        bgraPixels[offset + 1] = color.G8;
+                        bgraPixels[offset + 2] = color.R8;
+                        bgraPixels[offset + 3] = 255;
+                    }
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                progress.Report(new RenderFrame(bgraPixels, width, height, sample));
+            }
         }
     }
 

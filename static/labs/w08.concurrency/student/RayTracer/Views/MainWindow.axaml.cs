@@ -9,6 +9,7 @@ using global::RayTracer;
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 public partial class MainWindow : Window
@@ -74,5 +75,10 @@ public partial class MainWindow : Window
 
         // Display the bitmap.
         RenderImage.Source = bitmap;
+    }
+
+    private void CancelButton_Click(object? sender, RoutedEventArgs e)
+    {
+        // TODO: Request cancellation of the ongoing render.
     }
 }
