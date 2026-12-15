@@ -15,10 +15,11 @@ class Program
 
     private static string? ApplyPluginOperation(string input, string pluginPath)
     {
-        PluginLoadContext context = new PluginLoadContext(pluginPath);
+        string fullPath = Path.Combine(AppContext.BaseDirectory, pluginPath);
+        PluginLoadContext context = new PluginLoadContext(fullPath);
         try
         {
-            Assembly assembly = context.LoadFromAssemblyPath(Path.GetFullPath(pluginPath));
+            Assembly assembly = context.LoadFromAssemblyPath(fullPath);
             Type pluginType = assembly
                 .ExportedTypes
                 .Single(t => typeof(ITextPlugin).IsAssignableFrom(t));

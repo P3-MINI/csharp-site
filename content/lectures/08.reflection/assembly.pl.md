@@ -143,13 +143,6 @@ class PluginLoadContext : AssemblyLoadContext
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
-        if (assemblyName.Name == "Plugin.Common")
-        {
-            // Load the shared contract from the default context,
-            // so that ITextPlugin is the same type for the host and the plugin
-            return null;
-        }
-
         string? assemblyPath = _resolver.ResolveAssemblyToPath(assemblyName);
         if (assemblyPath != null)
         {
@@ -183,6 +176,34 @@ public interface ITextPlugin
 }
 ```
 
+Każdy projekt pluginu należy skonfigurować tak, aby jego własne zależności mogły zostać dynamicznie rozwiązane, natomiast wspólne assembly z kontraktem (`Plugin.Common`) było ładowane z domyślnego kontekstu hosta:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Plugin.Common\Plugin.Common.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+
+</Project>
+```
+
+* **`<EnableDynamicLoading>true</EnableDynamicLoading>`** przygotowuje bibliotekę klas do dynamicznego wczytywania: generuje plik `[plugin_name].deps.json` oraz kopiuje zależności uruchomieniowe pluginu (np. pakiety NuGet takie jak `Figgle.Fonts`) do jego katalogu wyjściowego, dzięki czemu `AssemblyDependencyResolver` może je odnaleźć.
+* **`<Private>false</Private>`** zapobiega kopiowaniu `Plugin.Common.dll` do katalogu wyjściowego pluginu.
+* **`<ExcludeAssets>runtime</ExcludeAssets>`** usuwa `Plugin.Common` z listy zależności uruchomieniowych zapisanej w pliku `[plugin_name].deps.json`.
+
+Dzięki `<Private>false</Private>` oraz `<ExcludeAssets>runtime</ExcludeAssets>` metoda `_resolver.ResolveAssemblyToPath` zwraca `null` dla `Plugin.Common`, co powoduje, że `PluginLoadContext` przekazuje jej załadowanie do `AssemblyLoadContext.Default`. Gwarantuje to, że `ITextPlugin` jest załadowany tylko raz i jest dokładnie tym samym typem zarówno w hoście, jak i w każdym pluginie (w przeciwnym razie załadowanie `Plugin.Common` do kontekstu pluginu utworzyłoby drugi, niekompatybilny typ `ITextPlugin`).
+
 Po dynamicznym wczytaniu assembly będziemy w nim szukali klas, które implementują ten interfejs i wywoływali z tych klas metodę `ApplyOperation`.
 
 ```csharp
@@ -199,10 +220,11 @@ class Program
 
     private static string? ApplyPluginOperation(string input, string pluginPath)
     {
-        PluginLoadContext context = new PluginLoadContext(pluginPath);
+        string fullPath = Path.Combine(AppContext.BaseDirectory, pluginPath);
+        PluginLoadContext context = new PluginLoadContext(fullPath);
         try
         {
-            Assembly assembly = context.LoadFromAssemblyPath(Path.GetFullPath(pluginPath));
+            Assembly assembly = context.LoadFromAssemblyPath(fullPath);
             Type pluginType = assembly
                 .ExportedTypes
                 .Single(t => typeof(ITextPlugin).IsAssignableFrom(t));
