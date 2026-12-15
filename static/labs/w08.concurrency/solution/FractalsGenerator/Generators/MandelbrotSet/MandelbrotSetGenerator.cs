@@ -30,7 +30,7 @@ public abstract class MandelbrotSetGenerator(int maxIterations)
         if (iterations == MaxIterations)
             return Color.Black;
 
-        var c = (byte)(255 - iterations * 255 / MaxIterations);
+        var c = (byte)(255 - (long)iterations * 255 / MaxIterations);
         return Color.FromRgb(c, c, c);
     }
 

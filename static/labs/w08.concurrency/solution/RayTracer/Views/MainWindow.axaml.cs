@@ -63,16 +63,18 @@ public partial class MainWindow : Window
     }
 
     private async void RenderButton_Click(
-    object? sender,
-    RoutedEventArgs e)
+        object? sender,
+        RoutedEventArgs e)
     {
         const int width = 800;
         const int height = 600;
-        const int samplesPerPixel = 4;
+        const int samplesPerPixel = 16;
 
         RenderButton.IsEnabled = false;
         RenderProgress.Value = 0;
         ProgressText.Text = "Starting render...";
+
+        bool isCompleted = false;
 
         try
         {
@@ -91,14 +93,19 @@ public partial class MainWindow : Window
             IProgress<RenderFrame> progress =
                 new Progress<RenderFrame>(frame =>
                 {
-                    // Display the newly generated frame.
+                    // Display the newly generated frame and dispose the previous bitmap.
+                    var previousBitmap = RenderImage.Source as IDisposable;
                     RenderImage.Source = CreateBitmap(frame.Pixels);
+                    previousBitmap?.Dispose();
+
+                    if (isCompleted)
+                        return;
 
                     RenderProgress.Value =
                         frame.SamplesPerPixel * 100.0 / samplesPerPixel;
 
                     ProgressText.Text =
-                        $"Rendering: {frame.SamplesPerPixel} samples per pixel";
+                        $"Rendering: {frame.SamplesPerPixel}/{samplesPerPixel} samples per pixel";
                 });
 
             // Perform the expensive CPU-bound work on a worker thread.
@@ -111,6 +118,7 @@ public partial class MainWindow : Window
                 )
             );
 
+            isCompleted = true;
             RenderProgress.Value = 100;
             ProgressText.Text = "Rendering complete.";
         }

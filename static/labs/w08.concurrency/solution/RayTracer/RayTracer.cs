@@ -16,10 +16,10 @@ public class RayTracer
 
 
     public void RenderProgressive(
-    int width,
-    int height,
-    int maxSamplesPerPixel,
-    IProgress<RenderFrame> progress)
+        int width,
+        int height,
+        int maxSamplesPerPixel,
+        IProgress<RenderFrame>? progress = null)
     {
         ColorRGB[,] accumulated = new ColorRGB[width, height];
         Random random = new Random();
@@ -40,7 +40,7 @@ public class RayTracer
                 }
             }
 
-            // Tworzymy osobną kopię obrazu dla danego etapu.
+            // Create a separate copy of the image for this stage.
             ColorRGB[,] framePixels = new ColorRGB[width, height];
 
             for (int y = 0; y < height; y++)
@@ -52,7 +52,7 @@ public class RayTracer
                 }
             }
 
-            progress.Report(new RenderFrame(framePixels, sample));
+            progress?.Report(new RenderFrame(framePixels, sample));
         }
     }
 

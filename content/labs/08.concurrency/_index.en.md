@@ -41,7 +41,7 @@ The `async` keyword is placed before the declaration of a method that uses `awai
 async Task Download()
 {
     string data = await DownloadDataFromTheInternet();
-    Console.WriteLine($"Downloaded {data.Length} characters.")
+    Console.WriteLine($"Downloaded {data.Length} characters.");
 }
 ```
 
@@ -66,7 +66,7 @@ string data = await DownloadData();
 
 ### Task Parallel Library (TPL)
 
-This is a library that provides mechanisms for creating concurrent and parallel programs. One of its most important components is the `Task` class, which represents an *\*asynchronous operation\**. A `Task` object allows us to track the state of an operation, wait for it to complete, and, in the case of `Task<T>`, obtain its result.
+This is a library that provides mechanisms for creating concurrent and parallel programs. One of its most important components is the `Task` class, which represents an *asynchronous operation*. A `Task` object allows us to track the state of an operation, wait for it to complete, and, in the case of `Task<T>`, obtain its result.
 
 There are many ways to create and start tasks. One of them is the `Task.Run()` method. It is primarily used to schedule a synchronous but computationally expensive operation for execution.
 
@@ -167,9 +167,11 @@ public void Increment()
 }
 ```
 > [!NOTE]
-> In .NET 9 / C# 13, you can alternatively declare private readonly System.Threading.Lock _lockObj = new(); for a faster, dedicated lock type.
+> In .NET 9 / C# 13 and later, you can alternatively declare `private readonly System.Threading.Lock _lockObj = new();` for a faster, dedicated lock type.
 
 If one thread enters the protected block, any other thread attempting to enter it must wait until the lock becomes available.
+
+More details on these topics can be found in the course lectures: [Threads]({{< ref "/lectures/09.concurrency/threads" >}}), [Tasks]({{< ref "/lectures/09.concurrency/tasks" >}}), [Synchronization Context]({{< ref "/lectures/09.concurrency/synchronization-context" >}}), [Asynchronous Programming]({{< ref "/lectures/09.concurrency/asynchronous-programming" >}}), [Parallel]({{< ref "/lectures/09.concurrency/parallel" >}}), and [Exclusive Locking]({{< ref "/lectures/12.synchronization/exclusive-locking" >}}).
 
 ## Starter Code
 
@@ -179,14 +181,12 @@ If one thread enters the protected block, any other thread attempting to enter i
 
 ## Task 1: Fractal Generation (Mandelbrot)
 
-{{% hint info %}}
-**What Is Parallel Programming?**
-
-Parallel programming is a programming paradigm that takes advantage of the architecture of modern multi-core CPUs to perform multiple computations simultaneously.
-
-Instead of processing data sequentially on a single thread, we divide the work among multiple threads that execute their parts of the task at the same time.
-
-{{% /hint %}}
+> [!NOTE]
+> **What Is Parallel Programming?**
+>
+> Parallel programming is a programming paradigm that takes advantage of the architecture of modern multi-core CPUs to perform multiple computations simultaneously.
+>
+> Instead of processing data sequentially on a single thread, we divide the work among multiple threads that execute their parts of the task at the same time.
 
 ### Task Description
 
@@ -198,8 +198,8 @@ The `SingleThreadGenerator` class is a concrete single-threaded implementation o
 
 Implement the following methods for parallelizing the computations:
 
-- `MultiThreadGenerator`: A multithreaded approach that manually creates and manages `Thread` objects.
-- `TasksGenerator`: An approach that uses the `Task` class from the TPL (*Task Parallel Library*) to manage parallel work using the thread pool (`ThreadPool`).
+- `MultiThreadGenerator`: A multithreaded approach that manually creates and manages `Thread` objects (using `Start()` and `Join()`).
+- `TasksGenerator`: An approach that uses the `Task` class from the TPL (*Task Parallel Library*) to manage parallel work using the thread pool (`ThreadPool`) and waits for all tasks with `Task.WaitAll`.
 - `ParallelGenerator`: An approach that uses the high-level `Parallel` class from the TPL.
 
 `Program.cs` contains the logic for measuring execution time and running each generator in sequence.
@@ -207,28 +207,25 @@ Implement the following methods for parallelizing the computations:
 The correctly generated fractal should look as follows:
 
 <div style="text-align: center;">
-  <img src="/labs/lab10/mandelbrotset.png" width="400px" alt="mandelbrotset.png" />
+  <img src="{{< relurl "/labs/w08.concurrency/mandelbrotset.png" >}}" width="400px" alt="mandelbrotset.png" />
 </div>
 
-{{% hint warning %}}
-**Implementation Notes**
+> [!WARNING]
+> **Implementation Notes**
+>
+> - **Number of threads:**
+>   - In the `MultiThreadGenerator` and `TasksGenerator` implementations, create `N` units of work (threads/tasks), where `N` equals the number of logical processor cores (`Environment.ProcessorCount`). This is a good baseline for CPU-bound tasks.
+> - **Dividing the work:**
+>   - For fractal generation, the simplest strategy is to divide the image into `N` equal horizontal strips (making sure the last strip covers any remaining rows when `height` is not divisible by `N`).
+>   - Copy the row range (`startRow`, `endRow`) into local variables declared inside the `for` loop before capturing them in a lambda expression, to avoid the captured loop variable pitfall.
+>   - Because each thread writes to a disjoint set of rows in `image[x, y]`, no `lock` is needed here. Note also that Mandelbrot rows near the center take much longer to compute than top/bottom rows, so dynamic partitioning in `Parallel.For` typically load-balances better than static equal strips.
 
-- **Number of threads:**
-  - In the `MultiThreadGenerator` and `TasksGenerator` implementations, create `N` units of work (threads/tasks), where `N` equals the number of processor cores. This is the optimal number for tasks that fully utilize the CPU.
-- **Dividing the work:**
-  - For fractal generation, the simplest strategy is to divide the image into `N` equal horizontal strips.
-  - Calculate how many rows should be assigned to each thread, then use a loop to pass each thread/task the appropriate range of rows to process.
-
-{{% /hint %}}
-
-{{% hint info %}}
-**Additional Resources:**
-
-- [Microsoft Learn: Threads and threading](https://learn.microsoft.com/en-us/dotnet/standard/threading/threads-and-threading)
-- [Microsoft Learn: Task Class](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task?view=net-9.0)
-- [Microsoft Learn: Write a Simple Parallel.For Loop](https://learn.microsoft.com/en-us/dotnet/standard/parallel-programming/how-to-write-a-simple-parallel-for-loop)
-
-{{% /hint %}}
+> [!NOTE]
+> **Additional Resources:**
+>
+> - [Microsoft Learn: Threads and threading](https://learn.microsoft.com/en-us/dotnet/standard/threading/threads-and-threading)
+> - [Microsoft Learn: Task Class](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task?view=net-10.0)
+> - [Microsoft Learn: Write a Simple Parallel.For Loop](https://learn.microsoft.com/en-us/dotnet/standard/parallel-programming/how-to-write-a-simple-parallel-for-loop)
 
 ### Example Solution
 
@@ -245,22 +242,22 @@ The correctly generated fractal should look as follows:
 >
 > To keep the GUI responsive:
 > 1. Offload heavy computation to a background thread pool worker using `Task.Run()`.
-> 2. Asynchronously wait for completion on the UI thread using `await`, allowing the UI thread to continue processing paint events.
-> 3. Use `IProgress<T>` to safely report intermediate progress from the background thread back onto the UI thread.
+> 2. Asynchronously wait for completion on the UI thread using `await`, allowing the UI thread to continue processing input and paint events.
+> 3. Use `IProgress<T>` (with `new Progress<T>(...)` created on the UI thread so it captures the UI `SynchronizationContext`) to safely report intermediate progress from the background thread back onto the UI thread.
 
 ### Task Description
 
 The task is to transform a synchronous ray tracing program into an asynchronous application that does not block the graphical user interface during rendering.
 
-Move the rendering operation to a background task using `Task.Run()`, then use `async` and `await` to asynchronously wait for the calculations to complete. During rendering, report progress using `IProgress`.
+Move the rendering operation to a background task using `Task.Run()`, then use `async` and `await` to asynchronously wait for the calculations to complete. During rendering, progressively accumulate samples and report intermediate frames using `IProgress<RenderFrame>`.
 
 1. Run the application in its synchronous version and observe how the graphical user interface behaves during rendering. Pay attention to the window becoming unresponsive and the inability to update interface elements while rendering is in progress.
 
-2. Modify the rendering button's event handler so that rendering is performed in the background using `Task.Run()`.
+2. Update `RayTracer` so it renders progressively sample by sample (e.g., `RenderProgressive`) and reports each intermediate snapshot via `IProgress<RenderFrame>` using the provided `RenderFrame` class (creating a separate pixel buffer copy per reported frame so the UI thread never reads a buffer still being mutated by the worker thread).
 
-3. Apply the `async` and `await` keywords to allow the program to wait asynchronously for rendering to complete without blocking the UI thread.
+3. Modify the rendering button's click event handler (`RenderButton_Click`) to be `async void`, disable `RenderButton` while rendering, and run the rendering work in the background with `await Task.Run(...)`. Wrap the handler body in `try`/`catch`/`finally` so errors are displayed in `ProgressText` (an unhandled exception in an `async void` handler crashes the application) and `RenderButton` is always re-enabled.
 
-4. Add progress reporting using `IProgress`.
+4. Create a `Progress<RenderFrame>` instance on the UI thread and use its callback to update `RenderImage`, `RenderProgress`, and `ProgressText` as each sample completes.
 
 ### Example Solution
 
