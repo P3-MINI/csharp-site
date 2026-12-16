@@ -50,6 +50,7 @@ weight: 10
 - [Preprocessor Directives]({{< ref "05.csharp-features/preprocessor-directives" >}})
 - [Records]({{< ref "05.csharp-features/records" >}})
 - [Tuples]({{< ref "05.csharp-features/tuples" >}})
+- [Unions]({{< ref "05.csharp-features/unions" >}})
 - [XML Documentation]({{< ref "05.csharp-features/xml-documentation" >}})
 
 ## Collections

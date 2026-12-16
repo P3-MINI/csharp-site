@@ -50,6 +50,7 @@ weight: 10
 - [Dyrektywy preprocesora]({{< ref "05.csharp-features/preprocessor-directives" >}})
 - [Rekordy]({{< ref "05.csharp-features/records" >}})
 - [Krotki]({{< ref "05.csharp-features/tuples" >}})
+- [Unie]({{< ref "05.csharp-features/unions" >}})
 - [Dokumentacja XML]({{< ref "05.csharp-features/xml-documentation" >}})
 
 ## Kolekcje

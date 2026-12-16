@@ -198,7 +198,7 @@ Each plugin project must be configured so that its own dependencies can be resol
 </Project>
 ```
 
-* **`<EnableDynamicLoading>true</EnableDynamicLoading>`** prepares a class library for dynamic loading: it generates the `[plugin_name].deps.json` file and copies the plugin's runtime dependencies (such as NuGet packages like `Figgle.Fonts`) into its output directory so that `AssemblyDependencyResolver` can locate them.
+* **`<EnableDynamicLoading>true</EnableDynamicLoading>`** prepares a class library for dynamic loading: it copies the plugin's dependencies (such as NuGet packages like `Figgle.Fonts`) into its output directory and guarantees that `[plugin_name].deps.json` is generated so that `AssemblyDependencyResolver` can locate them.
 * **`<Private>false</Private>`** prevents `Plugin.Common.dll` from being copied into the plugin's output directory.
 * **`<ExcludeAssets>runtime</ExcludeAssets>`** removes `Plugin.Common` from the runtime dependencies listed in `[plugin_name].deps.json`.
 
