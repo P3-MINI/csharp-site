@@ -198,7 +198,7 @@ Każdy projekt pluginu należy skonfigurować tak, aby jego własne zależności
 </Project>
 ```
 
-* **`<EnableDynamicLoading>true</EnableDynamicLoading>`** przygotowuje bibliotekę klas do dynamicznego wczytywania: generuje plik `[plugin_name].deps.json` oraz kopiuje zależności uruchomieniowe pluginu (np. pakiety NuGet takie jak `Figgle.Fonts`) do jego katalogu wyjściowego, dzięki czemu `AssemblyDependencyResolver` może je odnaleźć.
+* **`<EnableDynamicLoading>true</EnableDynamicLoading>`** przygotowuje bibliotekę klas do dynamicznego wczytywania: kopiuje zależności pluginu (np. pakiety NuGet takie jak `Figgle.Fonts`) do jego katalogu wyjściowego i gwarantuje wygenerowanie pliku `[plugin_name].deps.json`, dzięki czemu `AssemblyDependencyResolver` może je odnaleźć.
 * **`<Private>false</Private>`** zapobiega kopiowaniu `Plugin.Common.dll` do katalogu wyjściowego pluginu.
 * **`<ExcludeAssets>runtime</ExcludeAssets>`** usuwa `Plugin.Common` z listy zależności uruchomieniowych zapisanej w pliku `[plugin_name].deps.json`.
 
