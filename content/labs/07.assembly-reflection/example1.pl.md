@@ -56,7 +56,7 @@ Metoda `CraftInstance<>`:
 - Przechodzi po wszystkich publicznych właściwościach.
 - Dla każdej właściwości:
   - Jeśli typ właściwości to `string` — pobiera linię z konsoli i ustawia wartość.
-  - Jeżeli typ jest parsowalny (implementuje interfejs `IParsable<>` lub posiada statyczną metodę `TryParse`) - pobiera linię z konsoli, próbuje sparsować tekst wywołując odpowiednią metodę `TryParse` i ustawia wartość. W przypadku nieprawidłowego parsowania zgłasza wyjątek customowy wyjątek `ParseException`.
+  - Jeżeli typ jest parsowalny (implementuje interfejs `IParsable<>` lub posiada statyczną metodę `TryParse`) - pobiera linię z konsoli, próbuje sparsować tekst wywołując odpowiednią metodę `TryParse` i ustawia wartość. W przypadku nieprawidłowego parsowania zgłasza customowy wyjątek `ParseException`.
   - W przeciwnym razie traktuje właściwość jako złożony obiekt i rekurencyjnie wywołuje `CraftInstance<>` dla typu tej właściwości.
   - Zwraca zainicjowany obiekt.
 
