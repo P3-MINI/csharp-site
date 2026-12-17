@@ -107,7 +107,7 @@ MiniTestRunner path/to/test-assembly1.dll path/to/test-assembly2.dll
 
 **Wykrywanie testów:**
 
-- Szukaj w klas oznaczonych atrybutem `TestClassAttribute`.
+- Szukaj klas oznaczonych atrybutem `TestClassAttribute`.
 - W każdej klasie testowej:
   - odkryj metody oznaczone `TestMethodAttribute`,
   - znajdź testy parametryzowane (`DataRowAttribute`),
@@ -159,7 +159,7 @@ Kolorowanie konsoli:
 
 - **Zgodność z przykładowymi testami:**
   - Implementacja biblioteki `MiniTest` powinna być w pełni zgodna z przykładowymi testami zawartymi w projekcie startowym.
-  - Szczegóły "logiki biznesowej", której dotyczą przykładowe testy jednostkowe, nie jest istotna w zadaniu.
+  - Szczegóły "logiki biznesowej", której dotyczą przykładowe testy jednostkowe, nie są istotne w zadaniu.
 
 {{% /hint %}}
 
