@@ -86,7 +86,7 @@ Open the `KeyValueStore.Common` project.
 2. Method `MessageFraming.WriteMessageAsync<T>`: (**1 pt.**)
    - Serialize `message` to UTF-8 JSON bytes using `KvJson.Options`.
    - If the payload is longer than `MaxMessageSize`, throw `InvalidDataException`.
-   - Write the payload length as a 4-byte **big-endian** `Int32` (use `BinaryPrimitives`), followed by the payload, then flush the stream.
+   - Build the frame in one array: the payload length as a 4-byte **big-endian** `Int32` (use `BinaryPrimitives`), followed by the payload. Write it with a **single** `WriteAsync` (see the warning about Nagle's algorithm in Workshop 9), then flush the stream.
    - **Hint:** Build the whole frame in one array and write it with a single `WriteAsync` call. Two small writes in a row can be delayed by TCP (Nagle's algorithm combined with delayed acknowledgements) by tens of milliseconds per request.
 3. Method `MessageFraming.ReadMessageAsync<T>`: (**2 pts.**)
    - Read the 4-byte header. If the stream ends **before the first byte** of the header, the peer closed the connection cleanly – return `default` (`null`).

@@ -16,7 +16,7 @@ Celem zadania jest uzupełnienie konsolowego czatu: jednego serwera i dowolnej l
 
 Rozwiązanie składa się z czterech projektów:
 
-- `Chat.Common` – wiadomości, ich serializacja do JSON i protokół ramkowania. Używany zarówno przez serwer, jak i klienta.
+- `Chat.Common` – wiadomości, ich serializacja do JSON i format ramek. Używany zarówno przez serwer, jak i klienta.
 - `Chat.Server` – aplikacja serwera. Użycie: `Chat.Server [port]` (domyślny port `5000`).
 - `Chat.Client` – aplikacja klienta. Użycie: `Chat.Client <nickname> [host] [port]` (domyślnie: `localhost`, `5000`).
 - `Chat.Tests` – testy jednostkowe do **Etapu 1** i **Etapu 2**. Uruchamia się je poleceniem `dotnet test`.
@@ -99,7 +99,7 @@ Dane mają długość co najwyżej `MessageStream.MaxMessageSize` (64 KiB).
    - **Wskazówka:** Serializuj wiadomość przez jej typ statyczny `Message`, w przeciwnym razie dyskryminator nie zostanie zapisany.
    - **Wskazówka:** Przy braku dyskryminatora serializator próbuje utworzyć sam abstrakcyjny `Message`, co rzuca `NotSupportedException`, a nie `JsonException`.
 
-## Etap 2: Ramkowanie (3 pkt.)
+## Etap 2: Ramki (3 pkt.)
 
 **Projekt:** `Chat.Common`
 **Plik:** `MessageStream.cs`
@@ -108,8 +108,8 @@ Dane mają długość co najwyżej `MessageStream.MaxMessageSize` (64 KiB).
 
 1. **`WriteAsync`:** (**1 pkt.**)
    - Zserializuj wiadomość. Jeśli dane są dłuższe niż `MaxMessageSize`, rzuć `ProtocolException`, niczego nie zapisując.
-   - Zbuduj ramkę (nagłówek + dane) w jednej tablicy przy użyciu `BinaryPrimitives.WriteInt32BigEndian`, zapisz ją do strumienia **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a w Tutorialu 9) i wykonaj flush.
-   - Wiele zadań może wywołać `WriteAsync` na tym samym `MessageStream` jednocześnie (serwer rozsyła do klienta wiadomości z wielu handlerów). Zabezpiecz zapis `SemaphoreSlim`, aby ramki nigdy się nie przeplatały. Oczekiwanie na semafor musi respektować `token` (zob. wykład [Blokowanie niewyłączne]({{< ref "/lectures/12.synchronization/non-exclusive-locking" >}})):
+   - Zbuduj ramkę (nagłówek + dane) w jednej tablicy przy użyciu `BinaryPrimitives.WriteInt32BigEndian`, zapisz ją do strumienia **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a w Tutorialu 9) i wywołaj `FlushAsync`.
+   - Wiele zadań może wywołać `WriteAsync` na tym samym `MessageStream` jednocześnie (serwer wysyła do klienta wiadomości z metod obsługujących różnych klientów). Zabezpiecz zapis `SemaphoreSlim`, aby ramki nigdy się nie przeplatały. Oczekiwanie na semafor musi respektować `token` (zob. wykład [Blokowanie niewyłączne]({{< ref "/lectures/12.synchronization/non-exclusive-locking" >}})):
      ```csharp
      await _writeLock.WaitAsync(token); // _writeLock = new SemaphoreSlim(1, 1)
      try { /* write the frame */ }
@@ -135,12 +135,12 @@ dotnet test
 **Projekt:** `Chat.Server`
 **Plik:** `ChatServer.cs`
 
-Dołączeni klienci są przechowywani w `_clients`, czyli `ConcurrentDictionary` z pseudonimu na `ClientConnection` (wielkość liter w pseudonimach nie ma znaczenia). Korzysta z niego jednocześnie wiele zadań-handlerów, więc używaj tylko jego atomowych operacji (`TryAdd`, `TryRemove`, wyliczanie). Zdarzenia loguj na konsolę dostarczoną metodą `Log`.
+Dołączeni klienci są przechowywani w `_clients`, czyli `ConcurrentDictionary` z pseudonimu na `ClientConnection` (wielkość liter w pseudonimach nie ma znaczenia). Korzysta z niego jednocześnie wiele zadań obsługujących klientów, więc używaj tylko jego atomowych operacji (`TryAdd`, `TryRemove`, iterowanie). Zdarzenia loguj na konsolę dostarczoną metodą `Log`.
 
 1. **`RunAsync`:** (**1 pkt.**)
-   - Listener jest już uruchomiony. Akceptuj klientów w pętli przy użyciu `AcceptTcpClientAsync(token)`.
+   - `TcpListener` jest już uruchomiony. Akceptuj klientów w pętli przy użyciu `AcceptTcpClientAsync(token)`.
    - Dla każdego klienta uruchom `HandleClientAsync` **bez czekania na wynik** i przechowuj zwrócone zadanie na liście (co jakiś czas usuwając zakończone).
-   - Gdy `token` zostanie anulowany (Ctrl+C, obsłużone już w `Program.cs`), zaloguj `Shutting down...`, poczekaj na zakończenie wszystkich handlerów i zaloguj `Server stopped.`. `RunAsync` musi wtedy zakończyć się normalnie.
+   - Gdy `token` zostanie anulowany (Ctrl+C, obsłużone już w `Program.cs`), zaloguj `Shutting down...`, poczekaj na zakończenie obsługi wszystkich klientów i zaloguj `Server stopped.`. `RunAsync` musi wtedy zakończyć się normalnie.
 2. **`JoinAsync`:** (**1 pkt.**)
    - Wczytaj pierwszą wiadomość. Jeśli klient się rozłączył, zwróć `null`. Jeśli nie jest to `Join`, odpowiedz wiadomością `Error` i zwróć `null`.
    - Usuń białe znaki z początku i końca pseudonimu. Musi on mieć od 1 do `MaxNicknameLength` znaków i nie zawierać białych znaków, w przeciwnym razie odpowiedz `Error` i zwróć `null`.
@@ -159,7 +159,7 @@ Dołączeni klienci są przechowywani w `_clients`, czyli `ConcurrentDictionary`
    - `SendOrDisconnectAsync` wysyła wiadomość z limitem czasu `SendTimeout` (połącz `token` z limitem czasu). Jeśli wysyłanie z dowolnego powodu się nie powiedzie, wywołaj `client.Disconnect()` i, jeśli zwróciło `true`, zaloguj `Dropping <nickname>: <error>`. Metoda nigdy nie może rzucić wyjątku.
 
 > [!WARNING]
-> Wysyłanie anulowane w połowie może zostawić w strumieniu pół ramki, po czym klient nie jest już w stanie zrozumieć niczego, co wysyła serwer. Dlatego serwer rozłącza takiego klienta zamiast próbować ponownie. Rozłączenie zamyka gniazdo, więc oczekujący odczyt w handlerze klienta kończy się błędem, a handler sprząta jak zwykle.
+> Wysyłanie anulowane w połowie może zostawić w strumieniu pół ramki, po czym klient nie jest już w stanie zrozumieć niczego, co wysyła serwer. Dlatego serwer rozłącza takiego klienta zamiast próbować ponownie. Rozłączenie zamyka gniazdo, więc oczekujący odczyt w `HandleClientAsync` tego klienta kończy się błędem, a metoda sprząta jak zwykle.
 
 ### Testowanie
 

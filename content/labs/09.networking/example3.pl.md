@@ -16,7 +16,7 @@ Celem zadania jest dokończenie niewielkiego sieciowego magazynu klucz-wartość
 
 Rozwiązanie składa się z czterech projektów:
 
-- `KeyValueStore.Common` – protokół wspólny dla klienta i serwera: rekordy żądań i odpowiedzi (`Requests.cs`, `Responses.cs`), wspólne opcje serializatora (`KvJson.Options`) i ramkowanie wiadomości (`MessageFraming.cs`).
+- `KeyValueStore.Common` – protokół wspólny dla klienta i serwera: rekordy żądań i odpowiedzi (`Requests.cs`, `Responses.cs`), wspólne opcje serializatora (`KvJson.Options`) i ramki wiadomości (`MessageFraming.cs`).
 - `KeyValueStore.Server` – magazyn (`KvStore.cs`), obsługa żądań (`RequestHandler.cs`), serwer TCP (`KvServer.cs`), trwałość danych (`StorePersistence.cs`) i `Program.cs`.
 - `KeyValueStore.Client` – gotowy klient REPL. Nie musisz go modyfikować, ale korzysta on z Twojego kodu w `MessageFraming`.
 - `KeyValueStore.Tests` – testy automatyczne, jedna klasa na etap (`Stage1Tests` ... `Stage4Tests`).
@@ -57,7 +57,7 @@ help, quit
 - [Microsoft Learn: File.Move Method](https://learn.microsoft.com/en-us/dotnet/api/system.io.file.move?view=net-10.0)
 - [Microsoft Learn: Console.CancelKeyPress Event](https://learn.microsoft.com/en-us/dotnet/api/system.console.cancelkeypress?view=net-10.0)
 
-## Etap 1: Protokół i ramkowanie wiadomości (4 pkt.)
+## Etap 1: Protokół i ramki wiadomości (4 pkt.)
 
 TCP dostarcza strumień bajtów, a nie wiadomości. Obie strony muszą uzgodnić, gdzie kończy się jedna wiadomość, a zaczyna następna. Każda wiadomość jest ramką:
 
@@ -85,14 +85,14 @@ Otwórz projekt `KeyValueStore.Common`.
 
 2. Metoda `MessageFraming.WriteMessageAsync<T>`: (**1 pkt.**)
    - Zserializuj `message` do bajtów JSON w UTF-8, używając `KvJson.Options`.
-   - Jeśli ładunek jest dłuższy niż `MaxMessageSize`, rzuć `InvalidDataException`.
-   - Zapisz długość ładunku jako 4-bajtowy `Int32` w kolejności **big-endian** (użyj `BinaryPrimitives`), następnie sam ładunek, a na końcu opróżnij strumień (`FlushAsync`).
+   - Jeśli dane są dłuższe niż `MaxMessageSize`, rzuć `InvalidDataException`.
+   - Zbuduj ramkę w jednej tablicy: długość danych jako 4-bajtowy `Int32` w kolejności **big-endian** (użyj `BinaryPrimitives`), a po niej same dane. Zapisz ją **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a w Tutorialu 9), a na końcu wywołaj `FlushAsync`.
    - **Wskazówka:** Zbuduj całą ramkę w jednej tablicy i zapisz ją jednym wywołaniem `WriteAsync`. Dwa małe zapisy pod rząd mogą zostać opóźnione przez TCP (algorytm Nagle'a w połączeniu z opóźnionymi potwierdzeniami) o dziesiątki milisekund na każde żądanie.
 3. Metoda `MessageFraming.ReadMessageAsync<T>`: (**2 pkt.**)
    - Wczytaj 4-bajtowy nagłówek. Jeśli strumień skończy się **przed pierwszym bajtem** nagłówka, druga strona poprawnie zamknęła połączenie – zwróć `default` (`null`).
    - Jeśli strumień skończy się w środku nagłówka, rzuć `EndOfStreamException`.
    - Jeśli długość jest ujemna lub większa niż `MaxMessageSize`, rzuć `InvalidDataException` – nigdy nie alokuj bufora o rozmiarze odebranym z sieci bez sprawdzenia go.
-   - Wczytaj dokładnie `length` bajtów ładunku i zdeserializuj je jako `T`, używając `KvJson.Options`.
+   - Wczytaj dokładnie `length` bajtów danych i zdeserializuj je jako `T`, używając `KvJson.Options`.
    - **Wskazówka:** `ReadAtLeastAsync(buffer, minimumBytes, throwOnEndOfStream: false, token)` zwraca liczbę wczytanych bajtów, więc pozwala odróżnić „0 bajtów” od „kilku bajtów”. `ReadExactlyAsync` sam rzuca `EndOfStreamException`.
 
 ### Testowanie
@@ -135,12 +135,12 @@ Otwórz `KvServer.cs`. Serwer przechowuje zadania podłączonych klientów w `_c
 1. Metoda `RunAsync(CancellationToken token)`: (**1 pkt.**)
    - Utwórz `TcpListener` na `endpoint`, uruchom go i wypisz `Listening on <endpoint>`.
    - W pętli przyjmuj klientów za pomocą `AcceptTcpClientAsync(token)`. Każdemu klientowi nadaj nowy identyfikator (`Interlocked.Increment(ref _nextClientId)`), uruchom `HandleClientAsync` **bez czekania na wynik** i zapisz jego zadanie w `_clients`.
-   - Gdy `token` zostanie anulowany, przestań przyjmować klientów (przechwyć `OperationCanceledException`), zatrzymaj listener i poczekaj (`await`) na wszystkie zadania wciąż obecne w `_clients`.
+   - Gdy `token` zostanie anulowany, przestań przyjmować klientów (przechwyć `OperationCanceledException`), zatrzymaj `TcpListener` i poczekaj (`await`) na wszystkie zadania wciąż obecne w `_clients`.
 2. Metoda `HandleClientAsync(int id, TcpClient client, CancellationToken token)`: (**2 pkt.**)
-   - Wypisz `[<id>] Connected: <remote endpoint>`. Po zakończeniu zwolnij (`Dispose`) obiekt `client`.
+   - Wypisz `[<id>] Connected: <remote endpoint>` (adres i port klienta). Po zakończeniu zwolnij (`Dispose`) obiekt `client`.
    - W pętli: wczytaj `Request` za pomocą `MessageFraming.ReadMessageAsync<Request>`, przekaż je do `handler.Handle` i odeślij `Response` za pomocą `MessageFraming.WriteMessageAsync<Response>`.
    - Gdy `ReadMessageAsync` zwróci `null`, klient się rozłączył – opuść pętlę i wypisz `[<id>] Disconnected`.
-   - Jeśli ładunek nie jest poprawnym żądaniem (`JsonException` lub `NotSupportedException`, gdy brakuje dyskryminatora `type`), odeślij `ErrorResponse` i obsługuj klienta dalej. Cała ramka została wczytana, więc strumień nadal jest zsynchronizowany.
+   - Jeśli dane nie są poprawnym żądaniem (`JsonException` lub `NotSupportedException`, gdy brakuje dyskryminatora `type`), odeślij `ErrorResponse` i obsługuj klienta dalej. Cała ramka została wczytana, więc strumień nadal jest zsynchronizowany.
    - `OperationCanceledException` (zamykanie serwera) oraz błędy sieciowe (`IOException`, `InvalidDataException`, `SocketException`) mogą zakończyć wyłącznie obsługę tego klienta i nie mogą wyłożyć serwera. W każdym przypadku wypisz krótki komunikat.
    - W bloku `finally` usuń wpis klienta z `_clients`.
 

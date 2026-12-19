@@ -5,9 +5,9 @@ weight: 90
 
 ## Tutorial 9: Sieć, serializacja
 
-Zakres tego laboratorium obejmuje komunikację między programami przez sieć: protokół TCP (`TcpListener`, `TcpClient`, `NetworkStream`), dzielenie strumienia bajtów na wiadomości (*ramkowanie*, ang. *framing*), serializację obiektów do formatu JSON (`System.Text.Json`) i do formatu binarnego (`BinaryWriter`, `BinaryReader`, `BinaryPrimitives`), serwery obsługujące wielu klientów współbieżnie oraz protokół UDP (`UdpClient`, rozgłoszenie – *broadcast*).
+Zakres tego laboratorium obejmuje komunikację między programami przez sieć: protokół TCP (`TcpListener`, `TcpClient`, `NetworkStream`), dzielenie strumienia bajtów na wiadomości (ramki, ang. *framing*), serializację obiektów do formatu JSON (`System.Text.Json`) i do formatu binarnego (`BinaryWriter`, `BinaryReader`, `BinaryPrimitives`), serwery obsługujące wielu klientów współbieżnie oraz protokół UDP (`UdpClient`, rozgłoszenie – *broadcast*).
 
-Na warsztacie 8 ray tracer wykorzystywał wszystkie rdzenie jednego komputera. Dziś wykorzysta wiele programów naraz: **serwer** podzieli obraz na kafelki i wyśle je przez sieć do **workerów** (procesów roboczych), które je wyrenderują i odeślą piksele.
+Na warsztacie 8 program do śledzenia promieni wykorzystywał wszystkie rdzenie jednego komputera. Dziś pracę wykona wiele procesów naraz: **serwer** podzieli obraz na kafelki i wyśle je przez sieć do **procesów roboczych** (ang. *workers*), które je wyrenderują i odeślą piksele.
 
 Więcej szczegółów można znaleźć w wykładach: [Sieć]({{< ref "/lectures/10.ipc/network" >}}), [TCP]({{< ref "/lectures/10.ipc/tcp" >}}), [UDP]({{< ref "/lectures/10.ipc/udp" >}}) oraz [Serializacja]({{< ref "/lectures/10.ipc/serialization" >}}).
 
@@ -73,12 +73,12 @@ RenderFarm/
 └── RenderFarm.Tests/      <- unit tests of the protocol (ready)
 ```
 
-Rozmowa między serwerem a workerem:
+Komunikacja serwera z procesem roboczym:
 
 ```mermaid
 sequenceDiagram
     participant S as Serwer
-    participant W as Worker
+    participant W as Proces roboczy
     W->>S: Hello (nazwa, rdzenie)
     S->>W: JobMessage (scena, kamera, rozmiar kafelka)
     loop dopóki wszystkie kafelki nie są gotowe
@@ -90,7 +90,7 @@ sequenceDiagram
 
 ### Etap 0: Kod startowy
 
-Pobierz poniższy kod startowy. Wszystkie klasy, nad którymi będziesz pracować, już istnieją; metody do zaimplementowania rzucają `NotImplementedException`. `RenderFarm.Tracing` to ray tracer z warsztatu 8 z kilkoma dodatkami:
+Pobierz poniższy kod startowy. Wszystkie klasy, nad którymi będziesz pracować, już istnieją; metody do zaimplementowania rzucają `NotImplementedException`. `RenderFarm.Tracing` to program do śledzenia promieni z warsztatu 8 z kilkoma dodatkami:
 
 - `record struct Tile(int X, int Y, int Width, int Height)` – prostokątny fragment obrazu.
 - `Camera.Tiles(int size)` – dzieli obraz na kafelki o rozmiarze `size` x `size` pikseli.
@@ -118,7 +118,7 @@ Każdy program uruchamiaj we własnym terminalu, z katalogu jego projektu. W Rid
 
 ### Etap 1: Serializacja sceny
 
-Każdy worker potrzebuje sceny i kamery. Serwer wysyła je jako `RenderJob` (`RenderFarm.Protocol/RenderJob.cs`) zserializowany do JSON-a z opcjami `ProtocolJson.Options`. Polecenie `json` serializuje zadanie, deserializuje je i porównuje wyniki. Uruchom je:
+Każdy proces roboczy potrzebuje sceny i kamery. Serwer wysyła je jako `RenderJob` (`RenderFarm.Protocol/RenderJob.cs`) zserializowany do JSON-a z opcjami `ProtocolJson.Options`. Polecenie `json` serializuje `RenderJob`, deserializuje go i porównuje wyniki. Uruchom je:
 
 ```text
 Serialized job: 238 characters (indented copy saved to job.json)
@@ -126,7 +126,7 @@ Deserialized scene: 0 objects, camera 640x360, 100 samples per pixel
 Round trip FAILED: the JSON differs
 ```
 
-Scena ginie po drodze. Otwórz `job.json` – sfery są pustymi obiektami.
+Scena gubi się po drodze. Otwórz `job.json` – sfery są pustymi obiektami.
 
 > [!IMPORTANT]
 > #### Serializacja polimorficzna
@@ -142,13 +142,13 @@ Scena ginie po drodze. Otwórz `job.json` – sfery są pustymi obiektami.
 
 W `RenderFarm.Tracing`:
 
-1. Uczyń `IHittable` typem polimorficznym z dyskryminatorem `"$type"`, rejestrując `Sphere` (`"sphere"`) i `Plane` (`"plane"`).
+1. Oznacz `IHittable` jako typ polimorficzny z dyskryminatorem `"$type"`, rejestrując `Sphere` (`"sphere"`) i `Plane` (`"plane"`).
 2. To samo zrób dla `Material`: `Lambertian` (`"lambertian"`), `Metal` (`"metal"`), `EmissiveMaterial` (`"emissive"`).
 3. Oznacz `Camera.ImageHeight` atrybutem `[JsonIgnore]` – jest obliczana na podstawie szerokości i proporcji obrazu.
 4. Oznacz `Scene.Objects` atrybutem `[JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]`.
 
 > [!WARNING]
-> `Scene.Objects` nie ma settera. Domyślnie deserializator nie może przypisać listy do takiej właściwości, więc **po cichu ją pomija** – scena dociera pusta, bez żadnego błędu. `Populate` sprawia, że zamiast tego dodaje on elementy do istniejącej listy.
+> `Scene.Objects` nie ma akcesora `set`. Domyślnie deserializator nie może przypisać listy do takiej właściwości, więc **po cichu ją pomija** – scena dociera pusta, bez żadnego błędu. `Populate` sprawia, że zamiast tego deserializator dodaje elementy do istniejącej listy.
 
 ```text
 Serialized job: 1144 characters (indented copy saved to job.json)
@@ -173,15 +173,15 @@ Round trip OK
 > #### Etap 1
 > {{< filetree dir="labs/w09.networking/RenderFarm.01" >}}
 
-### Etap 2: Ramkowanie
+### Etap 2: Ramki
 
 TCP dostarcza strumień bajtów, a nie wiadomości. Dwie wiadomości po 100 bajtów mogą dotrzeć jako jeden odczyt 200 bajtów, jako odczyty 1 i 199 bajtów albo w dowolnych innych kawałkach. Dlatego każdą wiadomość (*ramkę*, ang. *frame*) poprzedzimy nagłówkiem:
 
 | Bajty | Zawartość |
 |---|---|
-| 0–3 | długość ładunku (`int`, big-endian) |
+| 0–3 | długość danych (`int`, big-endian) |
 | 4 | rodzaj: `1` – wiadomość JSON, `2` – binarny kafelek (`FrameKind`) |
-| 5... | ładunek (*payload*) |
+| 5... | dane (ang. *payload*) |
 
 > [!IMPORTANT]
 > #### Kolejność bajtów i `BinaryPrimitives`
@@ -198,21 +198,21 @@ TCP dostarcza strumień bajtów, a nie wiadomości. Dwie wiadomości po 100 bajt
 >
 > Pojedyncze wywołanie `ReadAsync` może zwrócić mniej bajtów, niż zażądano. Poniższe metody czytają w pętli, dopóki nie zbiorą wystarczającej liczby bajtów:
 > - `ReadExactlyAsync(buffer, token)` – dokładnie `buffer.Length` bajtów; `EndOfStreamException`, jeśli strumień skończy się wcześniej.
-> - `ReadAtLeastAsync(buffer, minimumBytes, throwOnEndOfStream: false, token)` – zwraca liczbę odczytanych bajtów, która jest mniejsza tylko wtedy, gdy strumień się skończy. Pozwala odróżnić czyste zakończenie połączenia (`0` bajtów przed nową ramką) od uszkodzonej ramki.
+> - `ReadAtLeastAsync(buffer, minimumBytes, throwOnEndOfStream: false, token)` – zwraca liczbę odczytanych bajtów, która jest mniejsza tylko wtedy, gdy strumień się skończy. Pozwala odróżnić poprawne zamknięcie połączenia (`0` bajtów przed nową ramką) od uszkodzonej ramki.
 
 Zaimplementuj dwie metody `MessageStream` (`RenderFarm.Protocol/MessageStream.cs`):
 
 1. `WriteFrameAsync(kind, payload, token)`:
-   - rzuć `InvalidDataException`, jeśli ładunek jest dłuższy niż `MaxPayload`;
-   - utwórz **jedną** tablicę o rozmiarze `5 + payload.Length` bajtów z nagłówkiem i ładunkiem (`payload.CopyTo(frame.AsMemory(5))`);
+   - rzuć `InvalidDataException`, jeśli dane są dłuższe niż `MaxPayload`;
+   - utwórz **jedną** tablicę o rozmiarze `5 + payload.Length` bajtów z nagłówkiem i danymi (`payload.CopyTo(frame.AsMemory(5))`);
    - zapisz ją jednym wywołaniem `WriteAsync` i wywołaj `FlushAsync`.
 2. `ReadFrameAsync(token)`:
    - odczytaj nagłówek za pomocą `ReadAtLeastAsync`. `0` bajtów – zwróć `null` (druga strona zamknęła połączenie); `1`–`4` bajty – rzuć `EndOfStreamException`;
    - rzuć `InvalidDataException`, jeśli długość jest ujemna lub większa niż `MaxPayload` albo jeśli rodzaj nie jest zdefiniowaną wartością `FrameKind` (`Enum.IsDefined`);
-   - odczytaj ładunek za pomocą `ReadExactlyAsync`.
+   - odczytaj dane za pomocą `ReadExactlyAsync`.
 
 > [!WARNING]
-> Wysyłaj ramkę **jednym zapisem**. Przy dwóch zapisach (najpierw nagłówek, potem ładunek) *algorytm Nagle'a* w TCP wstrzymuje ładunek, dopóki druga strona nie potwierdzi nagłówka – a potwierdzenia są opóźniane nawet o 40 ms (Linux) lub 200 ms (Windows). Każda wiadomość trwałaby wtedy dziesiątki milisekund.
+> Wysyłaj ramkę **jednym zapisem**. Przy dwóch zapisach (najpierw nagłówek, potem dane) *algorytm Nagle'a* w TCP wstrzymuje dane, dopóki druga strona nie potwierdzi nagłówka – a potwierdzenia są opóźniane nawet o 40 ms (Linux) lub 200 ms (Windows). Każda wiadomość trwałaby wtedy dziesiątki milisekund.
 
 `MessageStream` działa z dowolnym `Stream`, więc można go przetestować bez sieci, na `MemoryStream`. Uruchom testy z katalogu z plikiem `RenderFarm.slnx`:
 
@@ -228,21 +228,21 @@ Testy w `MessageStreamTests.cs` powinny teraz przechodzić. Pozostałe testy spr
 
 ### Etap 3: Wiadomości i binarne kafelki
 
-Wiadomości sterujące są małe i zróżnicowane, więc wysyłamy je jako JSON. Piksele kafelka to duży blok liczb o stałym układzie – przypadek dla formatu binarnego. Kafelek 64x64 zajmuje około 49 KB binarnie i około 180 KB jako JSON, w którym każda liczba float jest zapisywana jako tekst.
+Wiadomości sterujące są małe i zróżnicowane, więc wysyłamy je jako JSON. Piksele kafelka to duży blok liczb o stałym układzie – idealne zastosowanie formatu binarnego. Kafelek 64x64 zajmuje około 49 KB binarnie i około 180 KB jako JSON, w którym każda liczba typu `float` jest zapisywana jako tekst.
 
 #### Wiadomości
 
-`Messages.cs` zawiera abstrakcyjny rekord `Message` i rekordy pochodne `Hello`, `JobMessage`, `TileAssignment` oraz `NoMoreWork`. Uczyń `Message` typem polimorficznym z dyskryminatorem `"$type"`, rejestrując je jako `"hello"`, `"job"`, `"tile"` i `"done"`. Następnie zaimplementuj w `MessageStream`:
+`Messages.cs` zawiera abstrakcyjny rekord `Message` i rekordy pochodne `Hello`, `JobMessage`, `TileAssignment` oraz `NoMoreWork`. Oznacz `Message` jako typ polimorficzny z dyskryminatorem `"$type"`, rejestrując je jako `"hello"`, `"job"`, `"tile"` i `"done"`. Następnie zaimplementuj w `MessageStream`:
 
 1. `SendAsync(message, token)` – zserializuj wiadomość za pomocą `JsonSerializer.SerializeToUtf8Bytes(message, ProtocolJson.Options)` i wyślij ją jako ramkę `FrameKind.Json`.
 2. `ReceiveAsync<T>(token)` – odczytaj ramkę i zdeserializuj ją jako `Message`. Rzuć:
-   - `EndOfStreamException`, jeśli nie ma ramki (`null`) – połączenie zostało zamknięte w środku rozmowy;
+   - `EndOfStreamException`, jeśli nie ma ramki (`null`) – połączenie zostało zamknięte w trakcie komunikacji;
    - `InvalidDataException`, jeśli nie jest to ramka JSON albo jeśli wiadomość nie jest typu `T`.
 
 Kod oczekujący konkretnej wiadomości to wtedy jedna linijka: `Hello hello = await stream.ReceiveAsync<Hello>(token);`. Aby odebrać jedną z kilku wiadomości, odbierz `Message` i użyj dopasowania wzorców.
 
 > [!WARNING]
-> Dyskryminator jest zapisywany tylko wtedy, gdy obiekt jest serializowany **jako typ bazowy**. `SerializeToUtf8Bytes(new NoMoreWork(), options)` wnioskuje typ `NoMoreWork` i zapisuje `{}`. W `SendAsync` parametr ma typ `Message`, więc wynikiem jest `{"$type":"done"}`.
+> Dyskryminator jest zapisywany tylko wtedy, gdy obiekt jest serializowany **jako typ bazowy**. `SerializeToUtf8Bytes(new NoMoreWork(), options)` wnioskuje parametr generyczny `NoMoreWork` i zapisuje `{}`. W `SendAsync` parametr ma typ `Message`, więc wynikiem jest `{"$type":"done"}`.
 
 #### Kafelki
 
@@ -254,7 +254,7 @@ Kod oczekujący konkretnej wiadomości to wtedy jedna linijka: `Hello hello = aw
 | 16... | `Width * Height` pikseli, wiersz po wierszu: `R`, `G`, `B` (`float`) |
 
 1. `TileCodec.Encode(tile, pixels)` – rzuć `ArgumentException`, jeśli liczba pikseli nie pasuje do kafelka. Zapisz pola za pomocą `BinaryWriter` działającego na `MemoryStream`.
-2. `TileCodec.Decode(payload)` – rzuć `InvalidDataException`, jeśli ładunek jest krótszy niż 16 bajtów, jeśli rozmiar kafelka nie jest dodatni albo jeśli długość nie wynosi dokładnie `16 + 12 * Width * Height`. Odczytaj pola za pomocą `BinaryReader`.
+2. `TileCodec.Decode(payload)` – rzuć `InvalidDataException`, jeśli dane są krótsze niż 16 bajtów, jeśli rozmiar kafelka nie jest dodatni albo jeśli długość nie wynosi dokładnie `16 + 12 * Width * Height`. Odczytaj pola za pomocą `BinaryReader`.
 3. `MessageStream.SendTileAsync(tile, pixels, token)` – wyślij zakodowany kafelek jako ramkę `FrameKind.Tile`.
 4. `MessageStream.ReceiveTileAsync(token)` – odczytaj ramkę (`null` – `EndOfStreamException`; ramka inna niż kafelek – `InvalidDataException`) i ją zdekoduj.
 
@@ -264,9 +264,9 @@ Wszystkie 18 testów powinno teraz przechodzić.
 > #### Etap 3
 > {{< filetree dir="labs/w09.networking/RenderFarm.03" >}}
 
-### Etap 4: Jeden serwer, jeden worker
+### Etap 4: Jeden serwer, jeden proces roboczy
 
-Czas połączyć programy. Serwer czeka na jednego workera i przekazuje mu wszystkie kafelki, jeden po drugim.
+Czas połączyć programy. Serwer czeka na jeden proces roboczy i przekazuje mu wszystkie kafelki, jeden po drugim.
 
 > [!IMPORTANT]
 > #### Adresy nasłuchiwania
@@ -275,13 +275,13 @@ Czas połączyć programy. Serwer czeka na jednego workera i przekazuje mu wszys
 
 Zaimplementuj w serwerze `ServeAsync(port)`:
 
-1. Utwórz zadanie renderowania tak jak w poleceniu `json`, `Queue<Tile>` z `job.Camera.Tiles(job.TileSize)` oraz pusty `Image` o rozmiarze kamery.
-2. Uruchom `TcpListener` na `IPAddress.Any`, przyjmij jednego klienta i zatrzymaj listener. Opakuj strumień klienta w `MessageStream`.
-3. Odbierz `Hello`, wypisz nazwę i adres workera, a następnie wyślij `JobMessage`.
+1. Utwórz `RenderJob` tak jak w poleceniu `json`, `Queue<Tile>` z `job.Camera.Tiles(job.TileSize)` oraz pusty `Image` o rozmiarze kamery.
+2. Uruchom `TcpListener` na `IPAddress.Any`, przyjmij jednego klienta i zatrzymaj nasłuchiwanie (`Stop`). Opakuj strumień klienta w `MessageStream`.
+3. Odbierz `Hello`, wypisz nazwę i adres procesu roboczego, a następnie wyślij `JobMessage`.
 4. Dla każdego kafelka: wyślij `TileAssignment`, odbierz kafelek, sprawdź, czy to ten, o który prosiliśmy (w przeciwnym razie rzuć `InvalidDataException`), skopiuj go do obrazu i wypisz postęp.
 5. Wyślij `NoMoreWork` i zapisz obraz do `render.bmp`.
 
-`Main` workera jest gotowa: odczytuje argumenty `[host] [port]` (domyślnie `127.0.0.1` i `5000`), anuluje `CancellationTokenSource` po Ctrl+C i obsługuje błędy sieci. Zaimplementuj `RunAsync(host, port, name, slow, token)`:
+Metoda `Main` procesu roboczego jest gotowa: odczytuje argumenty `[host] [port]` (domyślnie `127.0.0.1` i `5000`), anuluje `CancellationTokenSource` po Ctrl+C i obsługuje błędy sieci. Zaimplementuj `RunAsync(host, port, name, slow, token)`:
 
 1. Połącz `TcpClient` za pomocą `ConnectAsync(host, port, token)` i opakuj jego strumień w `MessageStream`.
 2. Wyślij `Hello` z nazwą i `Environment.ProcessorCount`, a następnie odbierz `JobMessage`.
@@ -290,7 +290,7 @@ Zaimplementuj w serwerze `ServeAsync(port)`:
    - `NoMoreWork` – zakończ pętlę;
    - cokolwiek innego – rzuć `InvalidDataException`.
 
-Uruchom serwer, a potem workera:
+Uruchom serwer, a potem proces roboczy:
 
 ```text
 Listening on port 5000, 60 tiles to render. Waiting for a worker...
@@ -311,14 +311,14 @@ No more work - rendered 60 tiles.
 > ![Etap 4]({{< relurl "/labs/w09.networking/RenderFarm.04/image.png" >}})
 > {{< filetree dir="labs/w09.networking/RenderFarm.04" >}}
 
-### Etap 5: Wielu workerów
+### Etap 5: Wiele procesów roboczych
 
-Teraz serwer przyjmuje workerów przez cały czas i obsługuje każdego z nich współbieżnie. Workerzy mogą dołączyć w dowolnym momencie i w dowolnym momencie mogą zniknąć (awaria, Ctrl+C, awaria sieci) – kafelek przydzielony takiemu workerowi nie może zostać utracony.
+Teraz serwer przez cały czas przyjmuje nowe procesy robocze i obsługuje każdy z nich współbieżnie. Procesy robocze mogą dołączyć w dowolnym momencie i w dowolnym momencie zniknąć (awaria procesu, Ctrl+C, awaria sieci) – kafelek przydzielony takiemu procesowi nie może zostać utracony.
 
 > [!IMPORTANT]
 > #### Obsługa wielu połączeń
 >
-> Pętla przyjmująca rozpoczyna obsługę klienta i, nie czekając na nią, przyjmuje następnego:
+> Pętla przyjmowania połączeń rozpoczyna obsługę klienta i, nie czekając na jej zakończenie, przyjmuje następnego:
 > ```csharp
 > while (true)
 > {
@@ -326,7 +326,7 @@ Teraz serwer przyjmuje workerów przez cały czas i obsługuje każdego z nich w
 >     handlers.Add(HandleClientAsync(client, token)); // started, not awaited
 > }
 > ```
-> Procedura obsługi spędza większość czasu na czekaniu na sieć, więc wiele połączeń potrzebuje tylko kilku wątków. Zadania są przechowywane na liście, aby serwer mógł na nie poczekać przed zakończeniem działania. Procedura obsługi musi sama łapać swoje wyjątki – w trakcie jej działania nikt ich nie obserwuje.
+> Obsługa klienta spędza większość czasu na czekaniu na sieć, więc wiele połączeń potrzebuje tylko kilku wątków. Zadania są przechowywane na liście, aby serwer mógł na nie poczekać przed zakończeniem działania. Metoda obsługi klienta musi sama łapać swoje wyjątki – nikt na nią nie czeka, więc nikt by ich nie zauważył.
 
 > [!IMPORTANT]
 > #### `TaskCompletionSource`
@@ -339,16 +339,16 @@ Teraz serwer przyjmuje workerów przez cały czas i obsługuje każdego z nich w
 > ```
 > `RunContinuationsAsynchronously` sprawia, że kod czekający na zadanie kontynuuje działanie w innym wątku, a nie wewnątrz wywołania `TrySetResult`.
 
-`RenderCoordinator` przechowuje stan współdzielony przez wszystkie procedury obsługi: `ConcurrentQueue<Tile>` oczekujących kafelków, obraz, licznik `_completed`, słownik `TilesPerWorker` oraz `Completion` – zadanie kończone, gdy wszystkie kafelki są gotowe. Zaimplementuj jego metodę `HandleWorkerAsync(client, token)`:
+`RenderCoordinator` przechowuje stan współdzielony przez obsługę wszystkich procesów roboczych: `ConcurrentQueue<Tile>` oczekujących kafelków, obraz, licznik `_completed`, słownik `TilesPerWorker` oraz `Completion` – zadanie kończone, gdy wszystkie kafelki są gotowe. Zaimplementuj jego metodę `HandleWorkerAsync(client, token)`:
 
 1. Odbierz `Hello` i wyślij `JobMessage`, tak jak w Etapie 4.
 2. Dopóki `Completion` nie jest zakończone:
    - pobierz kafelek z kolejki i zapamiętaj go w zmiennej lokalnej `Tile? inFlight`;
    - wyślij go, odbierz wynik, sprawdź go i skopiuj do obrazu. Kafelki nie nachodzą na siebie, więc blokada nie jest potrzebna;
-   - ustaw `inFlight = null`, dolicz kafelek w `TilesPerWorker` (`AddOrUpdate`) i w `_completed` (`Interlocked.Increment`). Procedura obsługi ostatniego kafelka wywołuje `_allDone.TrySetResult()`;
-   - jeśli kolejka jest pusta, inni workerzy wciąż renderują – a kafelek workera, który zawiódł, może wrócić. Odczekaj `await Task.Delay(100, token)` i spróbuj ponownie.
+   - ustaw `inFlight = null`, dolicz kafelek w `TilesPerWorker` (`AddOrUpdate`) i w `_completed` (`Interlocked.Increment`). Obsługa, która ukończy ostatni kafelek, wywołuje `_allDone.TrySetResult()`;
+   - jeśli kolejka jest pusta, inne procesy robocze wciąż renderują – a kafelek procesu, który uległ awarii, może wrócić do kolejki. Odczekaj `await Task.Delay(100, token)` i spróbuj ponownie.
 3. Wyślij `NoMoreWork`.
-4. Złap `OperationCanceledException` (serwer kończy działanie) oraz błędy utraconego workera: `IOException`, `SocketException`, `InvalidDataException`, `JsonException`. W bloku `finally` zwróć `inFlight` do kolejki, jeśli nie jest `null`.
+4. Złap `OperationCanceledException` (serwer kończy działanie) oraz błędy zerwanego połączenia: `IOException`, `SocketException`, `InvalidDataException`, `JsonException`. W bloku `finally` zwróć `inFlight` do kolejki, jeśli nie jest `null`.
 
 > [!WARNING]
 > Ustaw `inFlight = null` **zaraz po** zapisaniu kafelka. W przeciwnym razie późniejsza awaria zwróciłaby gotowy kafelek do kolejki i zostałby on wyrenderowany dwukrotnie.
@@ -357,22 +357,22 @@ Następnie przepisz `ServeAsync(port)`:
 
 ```mermaid
 flowchart LR
-    A[pętla przyjmująca] -- uruchamia --> H1[HandleWorkerAsync]
+    A[pętla przyjmowania połączeń] -- uruchamia --> H1[HandleWorkerAsync]
     A -- uruchamia --> H2[HandleWorkerAsync]
     H1 <--> Q[(RenderCoordinator)]
     H2 <--> Q
     Q -- Completion --> M[ServeAsync]
 ```
 
-1. Utwórz `CancellationTokenSource cts` anulowany przez Ctrl+C (tak jak w workerze), `RenderCoordinator` i listener.
-2. Utwórz drugie źródło tokenów dla pętli przyjmującej, powiązane z pierwszym: `CancellationTokenSource.CreateLinkedTokenSource(cts.Token)`. Zaimplementuj `AcceptWorkersAsync`: przyjmuje klientów z tokenem pętli przyjmującej, dla każdego z nich uruchamia `HandleWorkerAsync` z `cts.Token` i dodaje zadania do listy `workers`. Kończy się po `OperationCanceledException` i zatrzymuje listener w bloku `finally`.
+1. Utwórz `CancellationTokenSource cts` anulowany przez Ctrl+C (tak jak w procesie roboczym), `RenderCoordinator` i `TcpListener`.
+2. Utwórz drugie źródło tokenów dla pętli przyjmowania połączeń, powiązane z pierwszym: `CancellationTokenSource.CreateLinkedTokenSource(cts.Token)`. Zaimplementuj `AcceptWorkersAsync`: przyjmuje klientów z tokenem tej pętli, dla każdego z nich uruchamia `HandleWorkerAsync` z `cts.Token` i dodaje zadania do listy `workers`. Kończy się po `OperationCanceledException` i zatrzymuje `TcpListener` w bloku `finally`.
 3. Uruchom `AcceptWorkersAsync` i poczekaj: `await coordinator.Completion.WaitAsync(cts.Token)`. Po Ctrl+C rzuca to `OperationCanceledException`.
-4. Zakończ działanie: anuluj token pętli przyjmującej, poczekaj na pętlę przyjmującą, a następnie `await Task.WhenAll(workers)`.
+4. Zamknij serwer: anuluj token pętli przyjmowania połączeń, poczekaj na jej zakończenie, a następnie `await Task.WhenAll(workers)`.
 5. Zapisz obraz (po Ctrl+C brakujące kafelki pozostają czarne) i wypisz `TilesPerWorker`.
 
-Drugie źródło tokenów kończy przyjmowanie nowych workerów, gdy obraz jest gotowy, a podłączone procedury obsługi nadal normalnie kończą pracę i wysyłają `NoMoreWork`. Tylko Ctrl+C anuluje procedury obsługi.
+Drugie źródło tokenów kończy przyjmowanie nowych procesów roboczych, gdy obraz jest gotowy, a obsługa już podłączonych nadal kończy się normalnie, wysyłając `NoMoreWork`. Tylko Ctrl+C przerywa obsługę podłączonych procesów.
 
-Uruchom serwer i trzech workerów za pomocą `dotnet run -- --slow`, a po kilku sekundach zatrzymaj jednego z workerów za pomocą Ctrl+C:
+Uruchom serwer i trzy procesy robocze za pomocą `dotnet run -- --slow`, a po kilku sekundach zatrzymaj jeden z nich za pomocą Ctrl+C:
 
 ```text
 Listening on port 5000, 60 tiles to render. Waiting for workers...
@@ -392,7 +392,7 @@ Saved render.bmp (60/60 tiles).
   archlinux-118607: 26 tiles
 ```
 
-Wypróbuj też uruchomienie workera w trakcie renderowania oraz naciśnięcie Ctrl+C w terminalu serwera.
+Wypróbuj też uruchomienie procesu roboczego w trakcie renderowania oraz naciśnięcie Ctrl+C w terminalu serwera.
 
 > [!NOTE]
 > #### Etap 5
@@ -400,7 +400,7 @@ Wypróbuj też uruchomienie workera w trakcie renderowania oraz naciśnięcie Ct
 
 ### Etap 6: Wyszukiwanie serwera za pomocą UDP
 
-Worker na innym komputerze musi znać adres serwera. Zamiast tego serwer może sam się ogłaszać: co sekundę rozgłasza datagram UDP `RENDERFARM 5000` do wszystkich komputerów w sieci lokalnej. Worker uruchomiony bez adresu czeka na ogłoszenie i łączy się z jego nadawcą.
+Proces roboczy na innym komputerze musi znać adres serwera. Zamiast tego serwer może sam się ogłaszać: co sekundę rozgłasza datagram UDP `RENDERFARM 5000` do wszystkich komputerów w sieci lokalnej. Proces roboczy uruchomiony bez adresu czeka na ogłoszenie i łączy się z jego nadawcą.
 
 > [!IMPORTANT]
 > #### `UdpClient`
@@ -423,7 +423,7 @@ Zaimplementuj klasę statyczną `Discovery` (`RenderFarm.Protocol/Discovery.cs`)
 1. `AnnounceAsync(tcpPort, token)` – do czasu anulowania co sekundę wysyłaj tekst UTF-8 `RENDERFARM <tcpPort>` na adres `IPAddress.Broadcast` i port `Discovery.Port`. Po `OperationCanceledException` zakończ się po cichu; po `SocketException` wypisz `Discovery disabled:` wraz z komunikatem.
 2. `FindServerAsync(timeout, token)` – czekaj na datagram `RENDERFARM <liczba>` (inne ignoruj) i zwróć `new IPEndPoint(result.RemoteEndPoint.Address, tcpPort)`. Po upływie limitu czasu zwróć `null`: użyj powiązanego źródła tokenów z `CancelAfter(timeout)` i łap `OperationCanceledException` tylko `when (!token.IsCancellationRequested)`.
 
-Kilku workerów na jednym komputerze musi móc nasłuchiwać na tym samym porcie, więc utwórz gniazdo odbierające tak:
+Kilka procesów roboczych na jednym komputerze musi móc nasłuchiwać na tym samym porcie, więc utwórz gniazdo odbierające tak:
 
 ```csharp
 using var udp = new UdpClient();
@@ -431,7 +431,7 @@ udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddre
 udp.Client.Bind(new IPEndPoint(IPAddress.Any, Discovery.Port));
 ```
 
-W serwerze uruchom `AnnounceAsync(port, acceptToken)` obok pętli przyjmującej i poczekaj na nie po zakończeniu pętli. W workerze, gdy nie podano hosta, wypisz `Looking for a server...` i wywołaj `FindServerAsync` z 5-sekundowym limitem czasu; jeśli serwer nie zostanie znaleziony, wypisz, jak przekazać adres, i zwróć `1`.
+W serwerze uruchom `AnnounceAsync(port, acceptToken)` obok pętli przyjmowania połączeń i poczekaj na nie po zakończeniu pętli. W procesie roboczym, gdy nie podano hosta, wypisz `Looking for a server...` i wywołaj `FindServerAsync` z 5-sekundowym limitem czasu; jeśli serwer nie zostanie znaleziony, wypisz, jak przekazać adres, i zwróć `1`.
 
 ```text
 Looking for a server...
@@ -439,10 +439,10 @@ Connected to 192.168.0.15:5000 as archlinux-128473
 No more work - rendered 30 tiles.
 ```
 
-Worker łączy się z adresem sieciowym serwera nawet na tym samym komputerze – ogłoszenie dociera przez interfejs sieciowy.
+Proces roboczy łączy się z adresem sieciowym serwera nawet na tym samym komputerze – ogłoszenie dociera przez interfejs sieciowy.
 
 > [!WARNING]
-> Rozgłoszenia są często blokowane: przez publiczne sieci Wi-Fi, przez zapory sieciowe, a w Windowsie przez wirtualne karty sieciowe (VPN, WSL, Hyper-V). Dlatego worker nadal przyjmuje adres jako argument.
+> Rozgłoszenia są często blokowane: przez publiczne sieci Wi-Fi, przez zapory sieciowe, a w Windowsie przez wirtualne karty sieciowe (VPN, WSL, Hyper-V). Dlatego proces roboczy nadal przyjmuje adres jako argument.
 
 > [!NOTE]
 > #### Etap 6
@@ -452,6 +452,6 @@ Worker łączy się z adresem sieciowym serwera nawet na tym samym komputerze �
 
 Wykonaj przykładowe zadanie z poprzedniego roku. Jeżeli jesteś w stanie je wykonać w przeciągu 90 minut, oznacza to, że jesteś dobrze przygotowany do zajęć.
 
-- [Zadanie 1: Quack III Arena (TCP, ramkowanie, wiadomości JSON i binarne)]({{< ref "/labs/09.networking/example1" >}})
-- [Zadanie 2: Czat TCP (ramkowanie, polimorficzny JSON, współbieżny serwer)]({{< ref "/labs/09.networking/example2" >}})
+- [Zadanie 1: Quack III Arena (TCP, ramki, wiadomości JSON i binarne)]({{< ref "/labs/09.networking/example1" >}})
+- [Zadanie 2: Czat TCP (ramki, polimorficzny JSON, współbieżny serwer)]({{< ref "/labs/09.networking/example2" >}})
 - [Zadanie 3: Magazyn klucz-wartość (współbieżny serwer, operacje atomowe, trwałość)]({{< ref "/labs/09.networking/example3" >}})

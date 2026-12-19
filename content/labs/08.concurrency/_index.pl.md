@@ -36,7 +36,7 @@ int count = await CountLinesAsync("data.txt");
 - `await Task.WhenAll(first, second)` czeka na kilka zadań naraz, więc ich czasy oczekiwania nakładają się na siebie.
 
 > [!WARNING]
-> Nie blokuj się na zadaniach za pomocą `.Result` lub `.Wait()` w kodzie, który może użyć `await`. W aplikacji z oknem może to doprowadzić do **zakleszczenia** (ang. *deadlock*): zablokowany wątek UI czeka na zadanie, a zadanie czeka na wątek UI, aby wznowić wykonanie po swoim `await`.
+> Nie czekaj na zadania synchronicznie (`.Result`, `.Wait()`) w kodzie, który może użyć `await`. W aplikacji z oknem może to doprowadzić do **zakleszczenia** (ang. *deadlock*): zablokowany wątek UI czeka na zadanie, a zadanie czeka na wątek UI, aby wznowić wykonanie po swoim `await`.
 
 ### Asynchroniczne sekwencje: `IAsyncEnumerable<T>`
 
@@ -60,11 +60,11 @@ await foreach (string line in ReadLinesAsync("data.txt"))
 
 Atrybut `[EnumeratorCancellation]` (przestrzeń nazw `System.Runtime.CompilerServices`) pozwala konsumentowi przekazać token za pomocą `ReadLinesAsync(path).WithCancellation(token)`. Tokeny anulowania zostaną omówione w Zadaniu 2.
 
-## Zadanie 1 - Mandelbrot: pomiary wydajności równoległości
+## Zadanie 1 - Mandelbrot: przyspieszenie obliczeń równoległych
 
 Wygenerujemy obraz [zbioru Mandelbrota](https://pl.wikipedia.org/wiki/Zbi%C3%B3r_Mandelbrota) na kilka sposobów – w jednym wątku, w wielu wątkach, za pomocą zadań i za pomocą `Parallel.For` – i porównamy ich czasy.
 
-Dla każdego piksela program bierze liczbę zespoloną `c` odpowiadającą jego położeniu i iteruje `z = z² + c`, zaczynając od `z = 0`. Punkty, dla których `|z|` przekroczy `2`, uciekają: są tym jaśniejsze, im szybciej uciekną. Punkty należące do zbioru nigdy nie uciekają – pętla wykonuje dla nich wszystkie `maxIterations` iteracji, a same punkty są malowane na czarno. To w tych czarnych pikselach odbywa się niemal całość obliczeń.
+Dla każdego piksela program bierze liczbę zespoloną `c` odpowiadającą jego położeniu i iteruje `z = z² + c`, zaczynając od `z = 0`. Jeśli `|z|` przekroczy `2`, ciąg jest rozbieżny i punkt nie należy do zbioru – im szybciej to nastąpi, tym jaśniejszy piksel. Dla punktów zbioru `|z|` nigdy nie przekracza `2`, więc pętla wykonuje wszystkie `maxIterations` iteracji, a piksel jest czarny. To w tych czarnych pikselach odbywa się niemal całość obliczeń.
 
 ```bash
 dotnet run -c Release                      # default: 10000 iterations, 1500x1500 pixels
@@ -74,7 +74,7 @@ dotnet run -c Release -- 5000 1000 1000    # maxIterations width height
 > [!WARNING]
 > Wydajność zawsze mierz w konfiguracji **Release** (`dotnet run -c Release` albo przełącz konfigurację w IDE z *Debug* na *Release*). Kompilacje Debug wyłączają większość optymalizacji, więc ich czasy niewiele mówią o rzeczywistej wydajności kodu.
 
-### Etap 1: Punkt odniesienia
+### Etap 1: Wersja bazowa
 
 Pobierz kod startowy poniżej i uruchom go. Projekt zawiera:
 
@@ -83,9 +83,9 @@ Pobierz kod startowy poniżej i uruchom go. Projekt zawiera:
   - `TimeSpan Generate(int width, int height, string directory = ".")` tworzy obraz, wywołuje `PopulateImage`, zapisuje obraz jako `{Name}.bmp` i zwraca czas samego `PopulateImage`;
   - `protected abstract void PopulateImage(Bitmap image)` wypełnia wszystkie piksele – **każdy generator implementuje ją inaczej**;
   - `protected void PopulateRow(Bitmap image, int y)` oblicza jeden wiersz. Różne wiersze można obliczać w tym samym czasie.
-- `Generators/SingleThreadGenerator.cs` – punkt odniesienia: pętlę po wszystkich wierszach.
+- `Generators/SingleThreadGenerator.cs` – wersję bazową: pętlę po wszystkich wierszach.
 - `MultiThreadGenerator`, `TasksGenerator`, `InterleavedThreadGenerator` i `ParallelGenerator` – generatory, które zaimplementujesz. Na razie ich `PopulateImage` rzuca `NotImplementedException`.
-- `Program.cs` – uruchamia wszystkie generatory i wypisuje ich czasy oraz **przyspieszenie** (ang. *speedup*), czyli czas punktu odniesienia podzielony przez czas generatora.
+- `Program.cs` – uruchamia wszystkie generatory i wypisuje ich czasy oraz **przyspieszenie** (ang. *speedup*), czyli czas wersji bazowej podzielony przez czas generatora.
 
 ```text
 Mandelbrot set 1500x1500, 10000 iterations, 24 logical processors
@@ -161,7 +161,7 @@ Sprawdź, czy `MultiThreadGenerator.bmp` wygląda tak samo jak `SingleThreadGene
 
 ### Etap 3: Zadania
 
-Tworzenie wątku systemu operacyjnego jest kosztowne – każdy wątek dostaje własny stos, a system musi go przygotować i potem zlikwidować. **Pula wątków** utrzymuje zbiór wątków, które są ponownie wykorzystywane do wykonania wielu krótkich elementów pracy.
+Tworzenie wątku systemu operacyjnego jest kosztowne – każdy wątek dostaje własny stos, a system musi go utworzyć i potem zwolnić. **Pula wątków** utrzymuje zbiór wątków, które są ponownie wykorzystywane do wykonywania wielu krótkich porcji pracy.
 
 > [!IMPORTANT]
 > #### `Task.Run` i `Task.WaitAll`
@@ -189,7 +189,7 @@ TasksGenerator                      982    4.83x
 ...
 ```
 
-Czasy są podobne: oba generatory tworzą tylko `N` długich elementów pracy, więc koszt utworzenia `N` wątków nie ma znaczenia. Pula wątków opłaca się wtedy, gdy elementów jest wiele, a każdy jest krótki.
+Czasy są podobne: oba generatory tworzą tylko `N` długich porcji pracy, więc koszt utworzenia `N` wątków nie ma znaczenia. Pula wątków opłaca się wtedy, gdy porcji pracy jest wiele, a każda jest krótka.
 
 > [!NOTE]
 > #### Etap 3
@@ -233,7 +233,7 @@ ParallelGenerator                   399   11.16x
 Przy tej samej liczbie wątków przeplatanie jest ponad dwa razy szybsze niż pasy – tylko dlatego, że praca jest rozłożona równomiernie. Przyspieszenie wciąż nie osiąga liczby procesorów logicznych: dwa procesory logiczne jednego rdzenia fizycznego dzielą jego jednostki wykonawcze, a wszystkie wątki dzielą pamięć i pamięci podręczne.
 
 > [!TIP]
-> `Parallel.For` to zwykle najlepszy wybór dla niezależnych iteracji ograniczonych przez procesor (ang. *CPU-bound*): równoważy obciążenie, ponownie wykorzystuje wątki z puli i dostosowuje się do liczby procesorów. Wątki twórz ręcznie tylko wtedy, gdy potrzebujesz pełnej kontroli nad nimi.
+> `Parallel.For` to zwykle najlepszy wybór dla niezależnych iteracji obliczeniowych (ang. *CPU-bound*): równoważy obciążenie, ponownie wykorzystuje wątki z puli i dostosowuje się do liczby procesorów. Wątki twórz ręcznie tylko wtedy, gdy potrzebujesz pełnej kontroli nad nimi.
 
 > [!NOTE]
 > #### Etap 4
@@ -241,13 +241,13 @@ Przy tej samej liczbie wątków przeplatanie jest ponad dwa razy szybsze niż pa
 
 ## Zadanie 2 - RayTracer: responsywna aplikacja okienkowa
 
-Na warsztacie 3 napisaliśmy program śledzący ścieżki promieni (ang. *path tracer*), który wypisywał obraz na konsolę. Teraz umieścimy go w oknie aplikacji desktopowej stworzonej w [Avalonii](https://avaloniaui.net/) i sprawimy, że okno będzie responsywne: obraz będzie pojawiał się stopniowo, renderowanie będzie można anulować, a w obliczeniach wezmą udział wszystkie rdzenie.
+Na warsztacie 3 napisaliśmy program do śledzenia promieni (ang. *path tracer*), który wypisywał obraz na konsolę. Teraz umieścimy go w oknie aplikacji desktopowej stworzonej w [Avalonii](https://avaloniaui.net/) i sprawimy, że okno będzie responsywne: obraz będzie pojawiał się stopniowo, renderowanie będzie można anulować, a w obliczeniach wezmą udział wszystkie rdzenie.
 
 ```bash
 dotnet run
 ```
 
-### Etap 1: Zamrożone okno
+### Etap 1: Okno, które nie odpowiada
 
 Pobierz kod startowy poniżej. Jest to aplikacja Avalonia:
 
@@ -273,7 +273,7 @@ Okno zawiera przyciski `RenderButton` i `CancelButton`, pasek postępu `RenderPr
 > [!TIP]
 > Klasa `RayTracer.Tracing.Image` ma tę samą nazwę co kontrolka Avalonii `Avalonia.Controls.Image`. `MainWindow.axaml.cs` wybiera naszą klasę za pomocą **aliasu using**: `using Image = RayTracer.Tracing.Image;`.
 
-Uruchom aplikację, kliknij **Render** i spróbuj przesunąć okno lub zmienić jego rozmiar w trakcie renderowania. Okno zamarza, dopóki obraz nie będzie gotowy.
+Uruchom aplikację, kliknij **Render** i spróbuj przesunąć okno lub zmienić jego rozmiar w trakcie renderowania. Okno przestaje odpowiadać, dopóki obraz nie będzie gotowy.
 
 Jak większość frameworków interfejsu użytkownika, Avalonia obsługuje wszystko, co dzieje się w oknie – kliknięcia, klawisze, odrysowywanie – w jednym **wątku UI**, który pobiera zdarzenia z kolejki jedno po drugim. `RenderButton_Click` wykonuje się w tym wątku, więc dopóki renderuje obraz, żadne inne zdarzenie nie jest obsługiwane.
 
@@ -320,7 +320,7 @@ Okno pozostaje teraz responsywne, ale nic nie widać, dopóki cały obraz nie b�
 > [!IMPORTANT]
 > #### Raportowanie postępu: `IProgress<T>`
 >
-> Interfejs `IProgress<T>` ma jedną metodę `Report(T value)`. Jego implementacja `Progress<T>` przyjmuje funkcję zwrotną (ang. *callback*) i **zapamiętuje `SynchronizationContext` wątku, w którym została utworzona**. `Report`, wywołana w dowolnym wątku, planuje wykonanie funkcji zwrotnej w tym kontekście i natychmiast kończy działanie:
+> Interfejs `IProgress<T>` ma jedną metodę `Report(T value)`. Jego implementacja `Progress<T>` przyjmuje funkcję zwrotną (ang. *callback*) i **zapamiętuje `SynchronizationContext` wątku, w którym została utworzona**. `Report`, wywołana w dowolnym wątku, zleca wykonanie funkcji zwrotnej w tym kontekście i natychmiast kończy działanie:
 > ```csharp
 > var progress = new Progress<int>(percent => RenderProgress.Value = percent); // created on the UI thread
 > await Task.Run(() => DoWork(progress)); // DoWork calls progress.Report(...) on a pool thread
@@ -426,7 +426,7 @@ Pętlę można bezpiecznie wykonywać równolegle:
 
 - każda iteracja zapisuje tylko do własnego wiersza `sum`;
 - scena, materiały i kamera są tylko odczytywane;
-- liczby losowe pochodzą z `Random.Shared`, który jest bezpieczny wątkowo. Pojedynczy obiekt `new Random()` używany przez wiele wątków **nie jest** – jego stan wewnętrzny może zostać zepsuty.
+- liczby losowe pochodzą z `Random.Shared`, który jest bezpieczny wątkowo. Pojedynczy obiekt `new Random()` używany przez wiele wątków **nie jest** – jego stan wewnętrzny może zostać uszkodzony.
 
 Renderowanie jest teraz kilka razy szybsze.
 
@@ -448,9 +448,9 @@ Done in 0.9 s. Samples taken: 14,476,918 (expected 23,040,000).
 Brakuje ponad jednej trzeciej próbek, mimo że wszystkie zostały obliczone.
 
 > [!IMPORTANT]
-> #### Wyścigi (race conditions)
+> #### Wyścigi
 >
-> `_samplesTaken++` to trzy kroki: **odczytaj** wartość, **dodaj** jeden, **zapisz** ją z powrotem. Dwa wątki mogą oba odczytać `100` i oba zapisać `101` – jedno zwiększenie zostaje utracone. Gdy wynik zależy od tempa wykonywania wątków, mamy do czynienia z **wyścigiem** (ang. *race condition*). Wyścigi są trudne do wykrycia: kod zwykle działa, a błąd pojawia się losowo.
+> `_samplesTaken++` to trzy kroki: **odczytaj** wartość, **dodaj** jeden, **zapisz** ją z powrotem. Dwa wątki mogą oba odczytać `100` i oba zapisać `101` – jedno zwiększenie zostaje utracone. Gdy wynik zależy od tego, w jakiej kolejności wykonają się operacje różnych wątków, mamy do czynienia z **wyścigiem** (ang. *race condition*). Wyścigi są trudne do wykrycia: kod zwykle działa, a błąd pojawia się losowo.
 
 > [!IMPORTANT]
 > #### `lock` i `Interlocked`
