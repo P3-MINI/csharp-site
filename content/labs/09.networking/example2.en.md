@@ -75,12 +75,10 @@ A message is serialized to UTF-8 JSON with camelCase property names, and the `ty
 
 TCP is a byte stream, so it does not preserve message boundaries. Every message is therefore sent as a **frame**: a 4-byte header with the payload length, followed by the payload itself:
 
-```text
-[  Length  ] [        Payload        ]
-| 4 bytes  | |       N bytes ...     |
-|  Int32   | |   UTF-8 JSON message  |
-|big-endian|
-```
+| Bytes | Content |
+|---|---|
+| 0–3 | payload length (`Int32`, big-endian) |
+| 4... | payload: a UTF-8 JSON message |
 
 A payload is at most `MessageStream.MaxMessageSize` (64 KiB) long.
 
@@ -108,7 +106,7 @@ A payload is at most `MessageStream.MaxMessageSize` (64 KiB) long.
 
 1. **`WriteAsync`:** (**1 pt.**)
    - Serialize the message. If the payload is longer than `MaxMessageSize`, throw `ProtocolException` without writing anything.
-   - Build the frame (header + payload) in one array using `BinaryPrimitives.WriteInt32BigEndian`, write it to the stream with a **single** `WriteAsync` (see the warning about Nagle's algorithm in Workshop 9) and flush it.
+   - Build the frame (header + payload) in one array using `BinaryPrimitives.WriteInt32BigEndian`, write it to the stream with a **single** `WriteAsync` (see the warning about Nagle's algorithm on the workshop page) and flush it.
    - Many tasks may call `WriteAsync` on the same `MessageStream` at once (the server broadcasts to a client from many handlers). Guard the write with a `SemaphoreSlim` so that frames never interleave. Waiting for the semaphore must respect the `token` (see the lecture [Non-exclusive Locking]({{< ref "/lectures/12.synchronization/non-exclusive-locking" >}})):
      ```csharp
      await _writeLock.WaitAsync(token); // _writeLock = new SemaphoreSlim(1, 1)

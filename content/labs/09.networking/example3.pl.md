@@ -4,7 +4,7 @@ weight: 30
 bookHidden: "true"
 ---
 
-# Zadanie laboratoryjne 3 – TCP, serializacja, współbieżność
+# Zadanie laboratoryjne 3 – Magazyn klucz-wartość
 
 > [!NOTE]
 > ## Kod startowy
@@ -61,12 +61,10 @@ help, quit
 
 TCP dostarcza strumień bajtów, a nie wiadomości. Obie strony muszą uzgodnić, gdzie kończy się jedna wiadomość, a zaczyna następna. Każda wiadomość jest ramką:
 
-```text
-[  Length  ] [        Payload        ]
-| 4 bytes  | |       N bytes ...     |
-|  Int32   | | UTF-8 JSON (N bytes)  |
-| big-end. | |                       |
-```
+| Bajty | Zawartość |
+|---|---|
+| 0–3 | długość danych (`Int32`, big-endian) |
+| 4... | dane: wiadomość JSON w UTF-8 |
 
 Otwórz projekt `KeyValueStore.Common`.
 
@@ -86,8 +84,7 @@ Otwórz projekt `KeyValueStore.Common`.
 2. Metoda `MessageFraming.WriteMessageAsync<T>`: (**1 pkt.**)
    - Zserializuj `message` do bajtów JSON w UTF-8, używając `KvJson.Options`.
    - Jeśli dane są dłuższe niż `MaxMessageSize`, rzuć `InvalidDataException`.
-   - Zbuduj ramkę w jednej tablicy: długość danych jako 4-bajtowy `Int32` w kolejności **big-endian** (użyj `BinaryPrimitives`), a po niej same dane. Zapisz ją **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a w Tutorialu 9), a na końcu wywołaj `FlushAsync`.
-   - **Wskazówka:** Zbuduj całą ramkę w jednej tablicy i zapisz ją jednym wywołaniem `WriteAsync`. Dwa małe zapisy pod rząd mogą zostać opóźnione przez TCP (algorytm Nagle'a w połączeniu z opóźnionymi potwierdzeniami) o dziesiątki milisekund na każde żądanie.
+   - Zbuduj ramkę w jednej tablicy: długość danych jako 4-bajtowy `Int32` w kolejności **big-endian** (użyj `BinaryPrimitives`), a po niej same dane. Zapisz ją **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a na stronie tutorialu), a na końcu wywołaj `FlushAsync`.
 3. Metoda `MessageFraming.ReadMessageAsync<T>`: (**2 pkt.**)
    - Wczytaj 4-bajtowy nagłówek. Jeśli strumień skończy się **przed pierwszym bajtem** nagłówka, druga strona poprawnie zamknęła połączenie – zwróć `default` (`null`).
    - Jeśli strumień skończy się w środku nagłówka, rzuć `EndOfStreamException`.
@@ -179,7 +176,7 @@ Otwórz `StorePersistence.cs` i `Program.cs` w projekcie serwera.
    - `LoadAsync` nic nie robi, jeśli plik nie istnieje. W przeciwnym razie deserializuje `Dictionary<string, JsonElement>` i przekazuje go do `store.Load`.
 2. Metoda `RunPeriodicSnapshotsAsync` i `Program.cs`: (**1 pkt.**)
    - `RunPeriodicSnapshotsAsync` używa `PeriodicTimer`, aby co `interval` wywoływać `SaveAsync`, i wypisuje `Snapshot saved: <count> keys`. Anulowanie `token` kończy metodę bez wyjątku.
-   - W `Program.cs`: w zdarzeniu `Console.CancelKeyPress` ustaw `e.Cancel = true` (proces nie może zostać zabity) i anuluj `cts`. Wczytaj migawkę przed uruchomieniem serwera, uruchom `RunPeriodicSnapshotsAsync` co 10 sekund równolegle z serwerem, a po powrocie z `RunAsync` poczekaj na zadanie migawek i zapisz migawkę końcową.
+   - W `Program.cs`: w zdarzeniu `Console.CancelKeyPress` ustaw `e.Cancel = true` (proces nie może zostać zakończony), wypisz `Shutting down...` i anuluj `cts`. Wczytaj migawkę przed uruchomieniem serwera i wypisz `Loaded <count> keys from <full path>`, uruchom `RunPeriodicSnapshotsAsync` co 10 sekund równolegle z serwerem, a po powrocie z `RunAsync` poczekaj na zadanie migawek, zapisz migawkę końcową i wypisz `Saved <count> keys. Bye.`.
 
 ### Testowanie całości
 

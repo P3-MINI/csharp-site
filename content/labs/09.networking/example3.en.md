@@ -4,7 +4,7 @@ weight: 30
 bookHidden: "true"
 ---
 
-# Laboratory Task 3 – TCP, Serialization, Concurrency
+# Laboratory Task 3 – Key-Value Store
 
 > [!NOTE]
 > ## Starting code
@@ -61,12 +61,10 @@ help, quit
 
 TCP delivers a stream of bytes, not messages. Both sides must agree on where one message ends and the next begins. Every message is a frame:
 
-```text
-[  Length  ] [        Payload        ]
-| 4 bytes  | |       N bytes ...     |
-|  Int32   | | UTF-8 JSON (N bytes)  |
-| big-end. | |                       |
-```
+| Bytes | Content |
+|---|---|
+| 0–3 | payload length (`Int32`, big-endian) |
+| 4... | payload: a UTF-8 JSON message |
 
 Open the `KeyValueStore.Common` project.
 
@@ -86,8 +84,7 @@ Open the `KeyValueStore.Common` project.
 2. Method `MessageFraming.WriteMessageAsync<T>`: (**1 pt.**)
    - Serialize `message` to UTF-8 JSON bytes using `KvJson.Options`.
    - If the payload is longer than `MaxMessageSize`, throw `InvalidDataException`.
-   - Build the frame in one array: the payload length as a 4-byte **big-endian** `Int32` (use `BinaryPrimitives`), followed by the payload. Write it with a **single** `WriteAsync` (see the warning about Nagle's algorithm in Workshop 9), then flush the stream.
-   - **Hint:** Build the whole frame in one array and write it with a single `WriteAsync` call. Two small writes in a row can be delayed by TCP (Nagle's algorithm combined with delayed acknowledgements) by tens of milliseconds per request.
+   - Build the frame in one array: the payload length as a 4-byte **big-endian** `Int32` (use `BinaryPrimitives`), followed by the payload. Write it with a **single** `WriteAsync` (see the warning about Nagle's algorithm on the workshop page), then flush the stream.
 3. Method `MessageFraming.ReadMessageAsync<T>`: (**2 pts.**)
    - Read the 4-byte header. If the stream ends **before the first byte** of the header, the peer closed the connection cleanly – return `default` (`null`).
    - If the stream ends in the middle of the header, throw `EndOfStreamException`.
@@ -179,7 +176,7 @@ Open `StorePersistence.cs` and `Program.cs` in the server project.
    - `LoadAsync` does nothing if the file does not exist. Otherwise it deserializes a `Dictionary<string, JsonElement>` and passes it to `store.Load`.
 2. Method `RunPeriodicSnapshotsAsync` and `Program.cs`: (**1 pt.**)
    - `RunPeriodicSnapshotsAsync` uses a `PeriodicTimer` to call `SaveAsync` every `interval` and prints `Snapshot saved: <count> keys`. Cancelling `token` ends the method without an exception.
-   - In `Program.cs`: on `Console.CancelKeyPress` set `e.Cancel = true` (the process must not be killed) and cancel `cts`. Load the snapshot before starting the server, run `RunPeriodicSnapshotsAsync` every 10 seconds next to the server, and after `RunAsync` returns, wait for the snapshot task and write the final snapshot.
+   - In `Program.cs`: on `Console.CancelKeyPress` set `e.Cancel = true` (the process must not be killed), print `Shutting down...` and cancel `cts`. Load the snapshot before starting the server and print `Loaded <count> keys from <full path>`, run `RunPeriodicSnapshotsAsync` every 10 seconds next to the server, and after `RunAsync` returns, wait for the snapshot task, write the final snapshot and print `Saved <count> keys. Bye.`.
 
 ### Testing Everything
 

@@ -22,7 +22,7 @@ Rozwiązanie składa się z czterech projektów:
 - `Chat.Tests` – testy jednostkowe do **Etapu 1** i **Etapu 2**. Uruchamia się je poleceniem `dotnet test`.
 
 > Wszystko, co nie jest oznaczone `// TODO`, jest już zaimplementowane, w szczególności `ProtocolException`, `ClientConnection`, `MessageFormatter` oraz pliki `Program.cs` (poza jednym `TODO` w kliencie).
-> Twoja "część" zaczyna się w **Etapie 1**.
+> Twoja część zaczyna się w **Etapie 1**.
 
 Uruchom serwer i kilku klientów, każdego w osobnym terminalu:
 
@@ -75,12 +75,10 @@ Wiadomość jest serializowana do JSON w UTF-8 z nazwami właściwości w stylu 
 
 TCP jest strumieniem bajtów, więc nie zachowuje granic wiadomości. Dlatego każda wiadomość jest wysyłana jako **ramka**: 4-bajtowy nagłówek z długością danych, a po nim same dane:
 
-```text
-[  Length  ] [        Payload        ]
-| 4 bytes  | |       N bytes ...     |
-|  Int32   | |   UTF-8 JSON message  |
-|big-endian|
-```
+| Bajty | Zawartość |
+|---|---|
+| 0–3 | długość danych (`Int32`, big-endian) |
+| 4... | dane: wiadomość JSON w UTF-8 |
 
 Dane mają długość co najwyżej `MessageStream.MaxMessageSize` (64 KiB).
 
@@ -108,7 +106,7 @@ Dane mają długość co najwyżej `MessageStream.MaxMessageSize` (64 KiB).
 
 1. **`WriteAsync`:** (**1 pkt.**)
    - Zserializuj wiadomość. Jeśli dane są dłuższe niż `MaxMessageSize`, rzuć `ProtocolException`, niczego nie zapisując.
-   - Zbuduj ramkę (nagłówek + dane) w jednej tablicy przy użyciu `BinaryPrimitives.WriteInt32BigEndian`, zapisz ją do strumienia **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a w Tutorialu 9) i wywołaj `FlushAsync`.
+   - Zbuduj ramkę (nagłówek + dane) w jednej tablicy przy użyciu `BinaryPrimitives.WriteInt32BigEndian`, zapisz ją do strumienia **jednym** wywołaniem `WriteAsync` (zob. ostrzeżenie o algorytmie Nagle'a na stronie tutorialu) i wywołaj `FlushAsync`.
    - Wiele zadań może wywołać `WriteAsync` na tym samym `MessageStream` jednocześnie (serwer wysyła do klienta wiadomości z metod obsługujących różnych klientów). Zabezpiecz zapis `SemaphoreSlim`, aby ramki nigdy się nie przeplatały. Oczekiwanie na semafor musi respektować `token` (zob. wykład [Blokowanie niewyłączne]({{< ref "/lectures/12.synchronization/non-exclusive-locking" >}})):
      ```csharp
      await _writeLock.WaitAsync(token); // _writeLock = new SemaphoreSlim(1, 1)
@@ -207,7 +205,7 @@ Klient musi robić dwie rzeczy naraz: czekać na linie wpisywane przez użytkown
 
 1. Uruchom serwer i trzech klientów. Każda wiadomość powinna pojawić się u wszystkich trzech klientów.
 2. Wpisz `/quit` w jednym kliencie – pozostali powinni wypisać `* <nickname> left the chat`.
-3. Zabij jednego klienta (zamknij jego terminal) – serwer powinien zalogować jego wyjście, a pozostali powinni dalej rozmawiać.
+3. Zakończ proces jednego klienta (zamknij jego terminal) – serwer powinien zalogować jego wyjście, a pozostali powinni dalej rozmawiać.
 4. Naciśnij Ctrl+C w kliencie – powinien natychmiast się zakończyć, a serwer powinien zalogować jego wyjście.
 5. Naciśnij Ctrl+C w serwerze – powinien zalogować `Server stopped.`, a wszyscy klienci powinni wypisać `* Disconnected by the server.` i się zakończyć.
 

@@ -11,19 +11,27 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        switch (args)
+        try
         {
-            case []:
-                return await ServeAsync(5000);
-            case ["serve", var port]:
-                return await ServeAsync(int.Parse(port));
-            case ["local"]:
-                return RenderLocally();
-            case ["json"]:
-                return JsonRoundTrip();
-            default:
-                Console.WriteLine("Usage: RenderFarm.Server [serve <port>] | local | json");
-                return 1;
+            switch (args)
+            {
+                case []:
+                    return await ServeAsync(5000);
+                case ["serve", var port]:
+                    return await ServeAsync(int.Parse(port));
+                case ["local"]:
+                    return RenderLocally();
+                case ["json"]:
+                    return JsonRoundTrip();
+                default:
+                    Console.WriteLine("Usage: RenderFarm.Server [serve <port>] | local | json");
+                    return 1;
+            }
+        }
+        catch (NotImplementedException e)
+        {
+            Console.WriteLine($"Not implemented yet: {e.TargetSite?.Name}");
+            return 1;
         }
     }
 

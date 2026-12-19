@@ -42,7 +42,7 @@ await client.ConnectAsync("127.0.0.1", 5000);
 await client.GetStream().WriteAsync("Hello"u8.ToArray());
 ```
 
-`ReadAsync` returns **as many bytes as have arrived so far**. TCP keeps the order of the bytes, but not the boundaries of the writes – we will deal with this in Stage 2.
+`ReadAsync` returns **as many bytes as have arrived so far**. TCP keeps the order of the bytes, but not the boundaries of the writes.
 
 ### Serialization with `System.Text.Json`
 
@@ -64,14 +64,11 @@ byte[] utf8 = JsonSerializer.SerializeToUtf8Bytes(point); // the same JSON as UT
 
 The solution consists of five projects:
 
-```text
-RenderFarm/
-├── RenderFarm.Tracing/    <- the ray tracer (ready)
-├── RenderFarm.Protocol/   <- messages, serialization, framing (shared by both programs)
-├── RenderFarm.Server/     <- splits the image into tiles, hands them out, assembles the result
-├── RenderFarm.Worker/     <- renders the tiles it receives
-└── RenderFarm.Tests/      <- unit tests of the protocol (ready)
-```
+- `RenderFarm.Tracing` – the ray tracer (ready),
+- `RenderFarm.Protocol` – messages, serialization and frames, shared by both programs,
+- `RenderFarm.Server` – splits the image into tiles, hands them out and assembles the result,
+- `RenderFarm.Worker` – renders the tiles it receives,
+- `RenderFarm.Tests` – unit tests of the protocol (ready).
 
 A conversation between the server and a worker:
 
@@ -102,9 +99,9 @@ The server has three commands:
 
 ```bash
 cd RenderFarm.Server
-dotnet run -- local    # renders the image in this process - the reference result
-dotnet run -- json     # Stage 1
-dotnet run             # Stages 4-6: serves on port 5000 (serve <port> for another port)
+dotnet run -- local # renders the image in this process - the reference result
+dotnet run -- json # serializes the scene and reads it back
+dotnet run # serves on port 5000 (serve <port> for another port)
 ```
 
 ```text
@@ -213,7 +210,7 @@ Implement two methods of `MessageStream` (`RenderFarm.Protocol/MessageStream.cs`
    - read the payload with `ReadExactlyAsync`.
 
 > [!WARNING]
-> Send a frame with a **single write**. With two writes (the header, then the payload), *Nagle's algorithm* in TCP holds the payload back until the other side acknowledges the header – and acknowledgments are delayed by up to 40 ms (Linux) or 200 ms (Windows). Every message would then take tens of milliseconds.
+> Send a frame with a **single write**. With two writes (the header, then the payload), *Nagle's algorithm* in TCP holds the payload back until the other side acknowledges the header – and acknowledgments are typically delayed by 40 ms (Linux) or 200 ms (Windows). Every message would then take tens of milliseconds.
 
 `MessageStream` works with any `Stream`, so it can be tested without a network, on a `MemoryStream`. Run the tests from the directory with `RenderFarm.slnx`:
 
@@ -221,7 +218,7 @@ Implement two methods of `MessageStream` (`RenderFarm.Protocol/MessageStream.cs`
 dotnet test
 ```
 
-The tests in `MessageStreamTests.cs` should now pass. The other tests check Stage 3.
+The tests in `MessageStreamTests.cs` should now pass; the others still fail.
 
 > [!NOTE]
 > #### Stage 2
@@ -287,7 +284,7 @@ The worker's `Main` is ready: it reads the arguments `[host] [port]` (by default
 1. Connect a `TcpClient` with `ConnectAsync(host, port, token)` and wrap its stream in a `MessageStream`.
 2. Send `Hello` with the name and `Environment.ProcessorCount`, and receive the `JobMessage`.
 3. In a loop, receive a `Message`:
-   - `TileAssignment` – render the tile with `job.Camera.RenderTile(job.Scene, tile)` and send it back. If `slow` is set, wait `await Task.Delay(500, token)` afterwards – it will help us in Stage 5;
+   - `TileAssignment` – render the tile with `job.Camera.RenderTile(job.Scene, tile)`. If `slow` is set, wait `await Task.Delay(500, token)`, so that rendering takes long enough to observe. Then send the tile back;
    - `NoMoreWork` – end the loop;
    - anything else – throw `InvalidDataException`.
 
@@ -327,7 +324,7 @@ Now the server accepts workers all the time and talks to each of them concurrent
 >     handlers.Add(HandleClientAsync(client, token)); // started, not awaited
 > }
 > ```
-> A handler spends most of its time waiting for the network, so many connections need only a few threads. The tasks are kept in a list, so the server can await them before exiting. A handler must catch its own exceptions – nobody observes them while it runs.
+> A handler spends most of its time waiting for the network, so many connections need only a few threads. The tasks are kept in a list, so the server can await them before exiting. Until then, nobody observes their exceptions, so a handler must catch them itself.
 
 > [!IMPORTANT]
 > #### `TaskCompletionSource`
@@ -335,8 +332,8 @@ Now the server accepts workers all the time and talks to each of them concurrent
 > A `TaskCompletionSource` creates a `Task` that we complete ourselves, with `TrySetResult()`. It turns any event into something that can be awaited:
 > ```csharp
 > var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-> // one handler:  done.TrySetResult();
-> // elsewhere:    await done.Task;
+> // one handler: done.TrySetResult();
+> // elsewhere: await done.Task;
 > ```
 > `RunContinuationsAsynchronously` makes the awaiting code continue on another thread, instead of inside the `TrySetResult` call.
 
@@ -346,10 +343,10 @@ Now the server accepts workers all the time and talks to each of them concurrent
 2. While `Completion` is not completed:
    - take a tile from the queue and remember it in a local variable `Tile? inFlight`;
    - send it, receive the result, check it and copy it into the image. Tiles do not overlap, so no lock is needed;
-   - set `inFlight = null`, count the tile in `TilesPerWorker` (`AddOrUpdate`) and in `_completed` (`Interlocked.Increment`). The handler of the last tile calls `_allDone.TrySetResult()`;
+   - set `inFlight = null`, count the tile in `TilesPerWorker` (`AddOrUpdate`) and in `_completed` (`Interlocked.Increment`), and print the progress. The handler of the last tile calls `_allDone.TrySetResult()`;
    - if the queue is empty, other workers are still rendering – and a tile of a failed worker may come back. Wait `await Task.Delay(100, token)` and try again.
-3. Send `NoMoreWork`.
-4. Catch `OperationCanceledException` (the server is shutting down) and the errors of a lost worker: `IOException`, `SocketException`, `InvalidDataException`, `JsonException`. In `finally`, return `inFlight` to the queue if it is not `null`.
+3. Send `NoMoreWork` and print `Worker '<name>' finished.`.
+4. Catch `OperationCanceledException` (the server is shutting down) and the errors of a lost worker: `IOException`, `SocketException`, `InvalidDataException`, `JsonException` – print `Worker '<name>' failed:` with the message. In `finally`, if `inFlight` is not `null`, return it to the queue and print `Tile (x, y) returned to the queue.`.
 
 > [!WARNING]
 > Set `inFlight = null` **right after** the tile is stored. Otherwise, a later failure would return a finished tile to the queue, and it would be rendered twice.
@@ -374,7 +371,7 @@ flowchart LR
 
 The second token source stops accepting new workers when the image is done, while the connected handlers still finish normally and send `NoMoreWork`. Only Ctrl+C cancels the handlers.
 
-Start the server and three workers with `dotnet run -- --slow`, and after a few seconds, stop one of the workers with Ctrl+C:
+Start the server with `dotnet run`, then three workers with `dotnet run -- --slow`. After a few seconds, stop one of the workers with Ctrl+C:
 
 ```text
 Listening on port 5000, 60 tiles to render. Waiting for workers...
@@ -387,7 +384,9 @@ Worker 'archlinux-118571' failed: The connection was closed.
 Tile (128, 128) returned to the queue.
 ...
 [ 60/60] tile (128, 128) rendered by archlinux-118533
+Worker 'archlinux-118533' finished.
 All tiles rendered in 17.2 s.
+Worker 'archlinux-118607' finished.
 Saved render.bmp (60/60 tiles).
   archlinux-118533: 27 tiles
   archlinux-118571: 7 tiles
@@ -402,12 +401,12 @@ Also try starting a worker in the middle of the rendering, and pressing Ctrl+C i
 
 ### Stage 6: Finding the Server with UDP
 
-A worker on another computer has to know the server's address. Instead, the server can announce itself: every second, it broadcasts a UDP datagram `RENDERFARM 5000` to all computers in the local network. A worker started without an address waits for an announcement and connects to its sender.
+So far, a worker on another computer has to be given the server's address. The server can instead announce itself: every second, it broadcasts a UDP datagram `RENDERFARM 5000` to all computers in the local network. A worker started without an address waits for an announcement and connects to its sender.
 
 > [!IMPORTANT]
 > #### `UdpClient`
 >
-> UDP sends and receives whole datagrams – no connections, no streams. The address `IPAddress.Broadcast` delivers a datagram to all computers in the local network; it must be allowed with `EnableBroadcast`:
+> UDP sends and receives whole datagrams – no connections, no streams. The address `IPAddress.Broadcast` delivers a datagram to all computers in the local network. Broadcasting must be allowed on the socket with `EnableBroadcast` (`UdpClient` does it by itself only when sending to `IPAddress.Broadcast`):
 > ```csharp
 > // Sender
 > using var sender = new UdpClient { EnableBroadcast = true };
@@ -433,7 +432,7 @@ udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddre
 udp.Client.Bind(new IPEndPoint(IPAddress.Any, Discovery.Port));
 ```
 
-In the server, run `AnnounceAsync(port, acceptToken)` next to the accept loop and await it after the loop. In the worker, when no host is given, print `Looking for a server...` and call `FindServerAsync` with a 5-second timeout; if no server is found, print how to pass the address and return `1`.
+In the server, run `AnnounceAsync(port, acceptToken)` next to the accept loop and await it after the loop. In the worker's `Main`, make `host` default to `null`. When no host is given, print `Looking for a server...` and call `FindServerAsync` with a 5-second timeout; if no server is found, print how to pass the address and return `1`.
 
 ```text
 Looking for a server...

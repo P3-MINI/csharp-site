@@ -11,7 +11,6 @@ bookHidden: "true"
 > {{< filetree dir="labs/lab13/student" >}}
 
 **Role:** Lead Network Engineer  
-**Deadline:** 2 Hours to Launch  
 **Status:** Critical Failure
 
 ## The Situation
@@ -19,19 +18,19 @@ Congratulations! You are the lead network developer for the highly anticipated *
 
 However, the previous developer (an intern who has since "migrated" to another company) left the networking code in a shambles. Clients can't connect, messages aren't being sent or received correctly, and the entire communication layer is broken, leading to random disconnections and instability.
 
-**We launch in 2 hours.** Your job is to implement the network communication so that clients can connect, send input, and receive game state updates reliably and efficiently.
+**Launch is imminent.** Your job is to implement the network communication so that clients can connect, send input, and receive game state updates reliably and efficiently.
 
 ## The Protocol
 The game uses a custom TCP-based protocol mixed with JSON and Binary payloads. Every message sent over the wire follows a strict 5-byte header format.
 
 ### Message Framing
-```text
-[  Length  ] [  Type  ] [      Payload      ]
-| 4 Bytes  | | 1 Byte | |     N Bytes ...   |
-|  Int32   | |  Enum  | |  JSON/Binary Data |
-```
+| Bytes | Content |
+|---|---|
+| 0–3 | payload length (`Int32`) |
+| 4 | message type (`MessageType`) |
+| 5... | payload: JSON or binary data |
 
-1.  **Payload Size (4 bytes):** A 32-bit little-endian integer (`BitConverter`) indicating how many bytes of the payload follow.
+1.  **Payload Size (4 bytes):** A 32-bit integer written with `BitConverter` (little-endian on x86 and ARM) indicating how many bytes of the payload follow.
 2.  **Message Type (1 byte):** A byte representing the `MessageType` enum (e.g., `Join`, `Input`, `UpdateState`).
 3.  **Payload (N bytes):** The serialized data.
 

@@ -32,7 +32,12 @@ public static class Program
             Console.WriteLine("Canceled.");
             return 0;
         }
-        catch (Exception e) when (e is SocketException or IOException or InvalidDataException)
+        catch (NotImplementedException e)
+        {
+            Console.WriteLine($"Not implemented yet: {e.TargetSite?.Name}");
+            return 1;
+        }
+        catch (Exception e) when (e is SocketException or IOException or InvalidDataException or System.Text.Json.JsonException)
         {
             // IOException includes EndOfStreamException - the server closed the connection
             Console.WriteLine($"Connection lost: {e.Message}");

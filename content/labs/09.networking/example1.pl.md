@@ -11,7 +11,6 @@ bookHidden: "true"
 > {{< filetree dir="labs/lab13/student" >}}
 
 **Rola:** Główny Inżynier Sieciowy (Lead Network Engineer)  
-**Termin:** 2 godziny do premiery  
 **Status:** Krytyczna porażka
 
 ## Sytuacja
@@ -19,19 +18,19 @@ Gratulacje! Objąłeś stanowisko głównego programisty sieciowego długo wycze
 
 Niestety, poprzedni programista (stażysta, który zdążył już "wyemigrować" do innej firmy) pozostawił kod sieciowy w opłakanym stanie. Klienci nie są w stanie nawiązać połączenia, wiadomości gubią się lub są błędnie przesyłane, a cała warstwa komunikacyjna jest niespójna, co skutkuje losowymi rozłączeniami i brakiem stabilności.
 
-**Do premiery zostały 2 godziny.** Twoim zadaniem jest zaimplementowanie warstwy komunikacji sieciowej tak, aby klienci mogli stabilnie łączyć się z serwerem, przesyłać sterowanie i odbierać aktualizacje stanu gry w sposób niezawodny i wydajny.
+**Premiera tuż-tuż.** Twoim zadaniem jest zaimplementowanie warstwy komunikacji sieciowej tak, aby klienci mogli stabilnie łączyć się z serwerem, przesyłać sterowanie i odbierać aktualizacje stanu gry w sposób niezawodny i wydajny.
 
 ## Protokół
 Gra wykorzystuje niestandardowy protokół oparty na TCP, który łączy przesyłanie danych w formacie JSON oraz binarnym. Każda wiadomość przesyłana przez sieć musi być opatrzona ścisłym, 5-bajtowym nagłówkiem.
 
 ### Format wiadomości
-```text
-[  Długość ] [  Typ   ] [      Dane (Payload)      ]
-| 4 Bajty  | | 1 Bajt | |      N Bajtów ...        |
-|  Int32   | |  Enum  | |    Dane JSON/Binarne     |
-```
+| Bajty | Zawartość |
+|---|---|
+| 0–3 | długość danych (`Int32`) |
+| 4 | typ wiadomości (`MessageType`) |
+| 5... | dane: JSON lub dane binarne |
 
-1.  **Rozmiar Danych (4 bajty):** 32-bitowa liczba całkowita (`Int32`, little-endian, `BitConverter`) określająca liczbę bajtów danych następujących po nagłówku.
+1.  **Rozmiar Danych (4 bajty):** 32-bitowa liczba całkowita (`Int32`, zapisana przez `BitConverter` – little-endian na x86 i ARM) określająca liczbę bajtów danych następujących po nagłówku.
 2.  **Typ Wiadomości (1 bajt):** Bajt reprezentujący wartość wyliczeniową `MessageType` (np. `Join`, `Input`, `UpdateState`).
 3.  **Dane (N bajtów):** Zserializowana treść wiadomości.
 
