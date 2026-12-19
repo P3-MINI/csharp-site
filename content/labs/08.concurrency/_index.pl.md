@@ -329,6 +329,7 @@ Okno pozostaje teraz responsywne, ale nic nie widać, dopóki cały obraz nie b�
 Cała współpraca obu wątków wygląda tak:
 
 ```mermaid
+%%{init: {"fontFamily": "ui-monospace, SFMono-Regular, Consolas, liberation mono, Menlo, monospace"}}%%
 sequenceDiagram
     participant UI as Wątek UI
     participant Pool as Pula wątków

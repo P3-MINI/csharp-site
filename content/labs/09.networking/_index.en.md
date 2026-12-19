@@ -76,6 +76,7 @@ RenderFarm/
 A conversation between the server and a worker:
 
 ```mermaid
+%%{init: {"fontFamily": "ui-monospace, SFMono-Regular, Consolas, liberation mono, Menlo, monospace"}}%%
 sequenceDiagram
     participant S as Server
     participant W as Worker
@@ -356,6 +357,7 @@ Now the server accepts workers all the time and talks to each of them concurrent
 Then rewrite `ServeAsync(port)`:
 
 ```mermaid
+%%{init: {"fontFamily": "ui-monospace, SFMono-Regular, Consolas, liberation mono, Menlo, monospace"}}%%
 flowchart LR
     A[accept loop] -- starts --> H1[HandleWorkerAsync]
     A -- starts --> H2[HandleWorkerAsync]

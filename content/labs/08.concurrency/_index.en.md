@@ -329,6 +329,7 @@ The window now stays responsive, but nothing is visible until the whole image is
 The whole cooperation of the two threads looks like this:
 
 ```mermaid
+%%{init: {"fontFamily": "ui-monospace, SFMono-Regular, Consolas, liberation mono, Menlo, monospace"}}%%
 sequenceDiagram
     participant UI as UI thread
     participant Pool as Thread pool

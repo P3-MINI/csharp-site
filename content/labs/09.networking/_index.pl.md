@@ -76,6 +76,7 @@ RenderFarm/
 Komunikacja serwera z procesem roboczym:
 
 ```mermaid
+%%{init: {"fontFamily": "ui-monospace, SFMono-Regular, Consolas, liberation mono, Menlo, monospace"}}%%
 sequenceDiagram
     participant S as Serwer
     participant W as Proces roboczy
@@ -356,6 +357,7 @@ Teraz serwer przez cały czas przyjmuje nowe procesy robocze i obsługuje każdy
 Następnie przepisz `ServeAsync(port)`:
 
 ```mermaid
+%%{init: {"fontFamily": "ui-monospace, SFMono-Regular, Consolas, liberation mono, Menlo, monospace"}}%%
 flowchart LR
     A[pętla przyjmowania połączeń] -- uruchamia --> H1[HandleWorkerAsync]
     A -- uruchamia --> H2[HandleWorkerAsync]
