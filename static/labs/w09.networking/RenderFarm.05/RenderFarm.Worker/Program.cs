@@ -6,7 +6,7 @@ namespace RenderFarm.Worker;
 
 public static class Program
 {
-    // Usage: RenderFarm.Worker [host] [port] [--slow]
+    // Usage: RenderFarm.Worker [host [port]] [--slow]
     public static async Task<int> Main(string[] args)
     {
         bool slow = args.Contains("--slow"); // wait after every tile, to have time to kill a worker

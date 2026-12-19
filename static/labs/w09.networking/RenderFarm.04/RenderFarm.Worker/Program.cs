@@ -6,11 +6,13 @@ namespace RenderFarm.Worker;
 
 public static class Program
 {
-    // Usage: RenderFarm.Worker [host] [port]
+    // Usage: RenderFarm.Worker [host [port]] [--slow]
     public static async Task<int> Main(string[] args)
     {
-        string host = args.Length > 0 ? args[0] : "127.0.0.1";
-        int port = args.Length > 1 ? int.Parse(args[1]) : 5000;
+        bool slow = args.Contains("--slow"); // wait after every tile, to have time to kill a worker
+        string[] positional = args.Where(arg => !arg.StartsWith("--")).ToArray();
+        string host = positional.Length > 0 ? positional[0] : "127.0.0.1";
+        int port = positional.Length > 1 ? int.Parse(positional[1]) : 5000;
         string name = $"{Environment.MachineName}-{Environment.ProcessId}";
 
         using var cts = new CancellationTokenSource();
@@ -22,7 +24,7 @@ public static class Program
 
         try
         {
-            await RunAsync(host, port, name, cts.Token);
+            await RunAsync(host, port, name, slow, cts.Token);
             return 0;
         }
         catch (OperationCanceledException)
@@ -38,7 +40,7 @@ public static class Program
         }
     }
 
-    private static async Task RunAsync(string host, int port, string name, CancellationToken token)
+    private static async Task RunAsync(string host, int port, string name, bool slow, CancellationToken token)
     {
         using var client = new TcpClient();
         await client.ConnectAsync(host, port, token);
@@ -58,6 +60,8 @@ public static class Program
                 throw new InvalidDataException($"Unexpected message: {message.GetType().Name}.");
 
             Vector3[] pixels = job.Camera.RenderTile(job.Scene, assignment.Tile);
+            if (slow)
+                await Task.Delay(500, token);
             await stream.SendTileAsync(assignment.Tile, pixels, token);
             rendered++;
         }

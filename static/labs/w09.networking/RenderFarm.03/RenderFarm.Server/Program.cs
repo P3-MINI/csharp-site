@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using RenderFarm.Protocol;
 using RenderFarm.Tracing;
@@ -7,18 +9,20 @@ namespace RenderFarm.Server;
 
 public static class Program
 {
-    public static int Main(string[] args)
+    public static async Task<int> Main(string[] args)
     {
         switch (args)
         {
+            case []:
+                return await ServeAsync(5000);
+            case ["serve", var port]:
+                return await ServeAsync(int.Parse(port));
             case ["local"]:
                 return RenderLocally();
             case ["json"]:
                 return JsonRoundTrip();
-            case ["sizes"]:
-                return CompareSizes();
             default:
-                Console.WriteLine("Usage: RenderFarm.Server local | json | sizes");
+                Console.WriteLine("Usage: RenderFarm.Server [serve <port>] | local | json");
                 return 1;
         }
     }
@@ -61,19 +65,15 @@ public static class Program
         return json == again ? 0 : 1;
     }
 
-    // Compares the size of a rendered tile encoded as JSON and as binary data
-    private static int CompareSizes()
+    // Stage 4: renders the image with a single worker; Stage 5: with any number of workers
+    private static Task<int> ServeAsync(int port)
     {
-        Camera camera = Scenes.DefaultCamera();
-        Tile tile = new Tile(256, 128, 64, 64); // a tile with spheres, not just the sky
-        Vector3[] pixels = camera.RenderTile(Scenes.Default(), tile);
+        throw new NotImplementedException();
+    }
 
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(pixels, ProtocolJson.Options);
-        byte[] binary = TileCodec.Encode(tile, pixels);
-
-        Console.WriteLine($"Tile {tile}");
-        Console.WriteLine($"  JSON:   {json.Length,7:N0} bytes");
-        Console.WriteLine($"  binary: {binary.Length,7:N0} bytes ({(double)json.Length / binary.Length:0.0}x smaller)");
-        return 0;
+    private static Task AcceptWorkersAsync(TcpListener listener, RenderCoordinator coordinator,
+        List<Task> workers, CancellationToken workerToken, CancellationToken acceptToken)
+    {
+        throw new NotImplementedException();
     }
 }

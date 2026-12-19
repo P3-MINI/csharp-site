@@ -15,6 +15,8 @@ public static class Program
             new SingleThreadGenerator(maxIterations),
             new MultiThreadGenerator(maxIterations),
             new TasksGenerator(maxIterations),
+            new InterleavedThreadGenerator(maxIterations),
+            new ParallelGenerator(maxIterations),
         ];
 
         Console.WriteLine($"Mandelbrot set {width}x{height}, {maxIterations} iterations, " +
@@ -27,10 +29,17 @@ public static class Program
         TimeSpan? baseline = null;
         foreach (var generator in generators)
         {
-            var elapsed = generator.Generate(width, height);
-            baseline ??= elapsed;
-            var speedup = baseline.Value / elapsed;
-            Console.WriteLine($"{generator.Name,-28} {elapsed.TotalMilliseconds,10:F0} {speedup,7:F2}x");
+            try
+            {
+                var elapsed = generator.Generate(width, height);
+                baseline ??= elapsed;
+                var speedup = baseline.Value / elapsed;
+                Console.WriteLine($"{generator.Name,-28} {elapsed.TotalMilliseconds,10:F0} {speedup,7:F2}x");
+            }
+            catch (NotImplementedException)
+            {
+                Console.WriteLine($"{generator.Name,-28} {"not implemented yet",19}");
+            }
         }
     }
 }

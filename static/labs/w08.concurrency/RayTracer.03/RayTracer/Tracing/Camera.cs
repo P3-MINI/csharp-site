@@ -102,7 +102,8 @@ public class Camera
         return image;
     }
 
-    public Image RenderProgressive(IHittable world, IProgress<RenderUpdate>? progress = null)
+    public Image RenderProgressive(IHittable world, IProgress<RenderUpdate>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         Vector3[,] sum = new Vector3[_imageWidth, _imageHeight];
 

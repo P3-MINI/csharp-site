@@ -30,18 +30,18 @@ public sealed class Bitmap(int width, int height)
         writer.Write((byte)'B');
         writer.Write((byte)'M');
         writer.Write(headerSize + rowSize * Height); // file size
-        writer.Write(0);                             // reserved
-        writer.Write(headerSize);                    // offset of the pixel data
+        writer.Write(0); // reserved
+        writer.Write(headerSize); // offset of the pixel data
 
         // Info header (BITMAPINFOHEADER)
         writer.Write(40);
         writer.Write(Width);
-        writer.Write(Height);   // positive height = rows stored bottom-up
+        writer.Write(Height); // positive height = rows stored bottom-up
         writer.Write((short)1); // color planes
         writer.Write((short)24); // bits per pixel
-        writer.Write(0);        // no compression
+        writer.Write(0); // no compression
         writer.Write(rowSize * Height);
-        writer.Write(2835);     // 72 DPI
+        writer.Write(2835); // 72 DPI
         writer.Write(2835);
         writer.Write(0);
         writer.Write(0);

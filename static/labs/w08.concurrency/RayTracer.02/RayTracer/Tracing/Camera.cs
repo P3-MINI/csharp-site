@@ -109,6 +109,12 @@ public class Camera
         return image;
     }
 
+    public Image RenderProgressive(IHittable world, IProgress<RenderUpdate>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
     private Vector3 RayColor(Ray ray, int depth, IHittable world)
     {
         if (depth <= 0)

@@ -71,7 +71,7 @@ public class Image
         // Info header (BITMAPINFOHEADER)
         writer.Write(40);
         writer.Write(Width);
-        writer.Write(Height);    // positive height = rows stored bottom-up
+        writer.Write(Height); // positive height = rows stored bottom-up
         writer.Write((short)1);
         writer.Write((short)24); // bits per pixel
         writer.Write(0);

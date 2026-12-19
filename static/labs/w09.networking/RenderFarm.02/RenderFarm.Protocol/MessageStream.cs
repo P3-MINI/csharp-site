@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Text.Json;
+using RenderFarm.Tracing;
 
 namespace RenderFarm.Protocol;
 
@@ -46,6 +48,27 @@ public sealed class MessageStream(Stream stream) : IAsyncDisposable
         byte[] payload = new byte[length];
         await stream.ReadExactlyAsync(payload, token); // throws EndOfStreamException if the stream ends earlier
         return new Frame(kind, payload);
+    }
+
+    public Task SendAsync(Message message, CancellationToken token = default)
+    {
+        throw new NotImplementedException();
+    }
+
+    // Receives a JSON message of the expected type (or of a type derived from it)
+    public Task<T> ReceiveAsync<T>(CancellationToken token = default) where T : Message
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task SendTileAsync(Tile tile, Vector3[] pixels, CancellationToken token = default)
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<(Tile Tile, Vector3[] Pixels)> ReceiveTileAsync(CancellationToken token = default)
+    {
+        throw new NotImplementedException();
     }
 
     public ValueTask DisposeAsync() => stream.DisposeAsync();

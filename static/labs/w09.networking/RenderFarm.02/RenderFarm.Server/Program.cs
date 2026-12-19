@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using RenderFarm.Protocol;
 using RenderFarm.Tracing;
@@ -7,16 +9,20 @@ namespace RenderFarm.Server;
 
 public static class Program
 {
-    public static int Main(string[] args)
+    public static async Task<int> Main(string[] args)
     {
         switch (args)
         {
+            case []:
+                return await ServeAsync(5000);
+            case ["serve", var port]:
+                return await ServeAsync(int.Parse(port));
             case ["local"]:
                 return RenderLocally();
             case ["json"]:
                 return JsonRoundTrip();
             default:
-                Console.WriteLine("Usage: RenderFarm.Server local | json");
+                Console.WriteLine("Usage: RenderFarm.Server [serve <port>] | local | json");
                 return 1;
         }
     }
@@ -57,5 +63,17 @@ public static class Program
         string again = JsonSerializer.Serialize(copy, ProtocolJson.Options);
         Console.WriteLine(json == again ? "Round trip OK" : "Round trip FAILED: the JSON differs");
         return json == again ? 0 : 1;
+    }
+
+    // Stage 4: renders the image with a single worker; Stage 5: with any number of workers
+    private static Task<int> ServeAsync(int port)
+    {
+        throw new NotImplementedException();
+    }
+
+    private static Task AcceptWorkersAsync(TcpListener listener, RenderCoordinator coordinator,
+        List<Task> workers, CancellationToken workerToken, CancellationToken acceptToken)
+    {
+        throw new NotImplementedException();
     }
 }

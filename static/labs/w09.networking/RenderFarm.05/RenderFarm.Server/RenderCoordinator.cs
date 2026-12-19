@@ -11,7 +11,7 @@ public sealed class RenderCoordinator
     private readonly RenderJob _job;
     private readonly ConcurrentQueue<Tile> _pending;
     private readonly int _total;
-    private int _completed;
+    private int _completed = 0;
     private readonly TaskCompletionSource _allDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public RenderCoordinator(RenderJob job)
@@ -62,7 +62,7 @@ public sealed class RenderCoordinator
                         throw new InvalidDataException($"Expected tile {tile}, got {rendered}.");
 
                     Image.SetTile(tile, pixels); // tiles do not overlap, so no lock is needed
-                    inFlight = null;             // the tile is done - never return it to the queue
+                    inFlight = null; // the tile is done - never return it to the queue
                     TilesPerWorker.AddOrUpdate(name, 1, (_, count) => count + 1);
 
                     int completed = Interlocked.Increment(ref _completed);

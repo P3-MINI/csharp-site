@@ -21,10 +21,8 @@ public static class Program
                 return RenderLocally();
             case ["json"]:
                 return JsonRoundTrip();
-            case ["sizes"]:
-                return CompareSizes();
             default:
-                Console.WriteLine("Usage: RenderFarm.Server [serve <port>] | local | json | sizes");
+                Console.WriteLine("Usage: RenderFarm.Server [serve <port>] | local | json");
                 return 1;
         }
     }
@@ -65,22 +63,6 @@ public static class Program
         string again = JsonSerializer.Serialize(copy, ProtocolJson.Options);
         Console.WriteLine(json == again ? "Round trip OK" : "Round trip FAILED: the JSON differs");
         return json == again ? 0 : 1;
-    }
-
-    // Compares the size of a rendered tile encoded as JSON and as binary data
-    private static int CompareSizes()
-    {
-        Camera camera = Scenes.DefaultCamera();
-        Tile tile = new Tile(256, 128, 64, 64); // a tile with spheres, not just the sky
-        Vector3[] pixels = camera.RenderTile(Scenes.Default(), tile);
-
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(pixels, ProtocolJson.Options);
-        byte[] binary = TileCodec.Encode(tile, pixels);
-
-        Console.WriteLine($"Tile {tile}");
-        Console.WriteLine($"  JSON:   {json.Length,7:N0} bytes");
-        Console.WriteLine($"  binary: {binary.Length,7:N0} bytes ({(double)json.Length / binary.Length:0.0}x smaller)");
-        return 0;
     }
 
     // Renders the image with any number of workers, until all tiles are done or Ctrl+C is pressed

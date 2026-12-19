@@ -68,7 +68,7 @@ public class MessageStreamTests
     [Theory]
     [InlineData(new byte[] { 0x7F, 0xFF, 0xFF, 0xFF, 1 })] // 2 GB payload
     [InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 1 })] // negative length
-    [InlineData(new byte[] { 0, 0, 0, 0, 99 })]            // unknown kind
+    [InlineData(new byte[] { 0, 0, 0, 0, 99 })] // unknown kind
     public async Task InvalidHeaderThrows(byte[] header)
     {
         var reader = new MessageStream(new MemoryStream(header));

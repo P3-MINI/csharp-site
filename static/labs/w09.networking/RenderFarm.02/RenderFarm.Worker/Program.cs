@@ -1,9 +1,47 @@
+using System.Net.Sockets;
+using RenderFarm.Protocol;
+using RenderFarm.Tracing;
+
 namespace RenderFarm.Worker;
 
 public static class Program
 {
-    public static void Main(string[] args)
+    // Usage: RenderFarm.Worker [host [port]] [--slow]
+    public static async Task<int> Main(string[] args)
     {
-        Console.WriteLine("Worker - to be implemented in Stage 4.");
+        bool slow = args.Contains("--slow"); // wait after every tile, to have time to kill a worker
+        string[] positional = args.Where(arg => !arg.StartsWith("--")).ToArray();
+        string host = positional.Length > 0 ? positional[0] : "127.0.0.1";
+        int port = positional.Length > 1 ? int.Parse(positional[1]) : 5000;
+        string name = $"{Environment.MachineName}-{Environment.ProcessId}";
+
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true; // do not kill the process, let it finish cleanly
+            cts.Cancel();
+        };
+
+        try
+        {
+            await RunAsync(host, port, name, slow, cts.Token);
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine("Canceled.");
+            return 0;
+        }
+        catch (Exception e) when (e is SocketException or IOException or InvalidDataException)
+        {
+            // IOException includes EndOfStreamException - the server closed the connection
+            Console.WriteLine($"Connection lost: {e.Message}");
+            return 1;
+        }
+    }
+
+    private static Task RunAsync(string host, int port, string name, bool slow, CancellationToken token)
+    {
+        throw new NotImplementedException();
     }
 }
