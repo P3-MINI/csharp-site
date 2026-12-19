@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="KeyValueStore.Client/KeyValueStore.Client.csproj" />
+  <Project Path="KeyValueStore.Common/KeyValueStore.Common.csproj" />
+  <Project Path="KeyValueStore.Server/KeyValueStore.Server.csproj" />
+  <Project Path="KeyValueStore.Tests/KeyValueStore.Tests.csproj" />
+</Solution>
