@@ -57,7 +57,7 @@ Open the file `Services/FileService.cs`.
    - Return paths to text files located directly in the `folderPath` folder as `IAsyncEnumerable<string>`.
    - Use `Directory.EnumerateFiles` to get a list of `.txt` files.
    - Handle `CancellationToken` – if cancellation is requested, break the loop.
-   - Before returning each path, add a delay of `100` milliseconds.
+   - Before returning each path, add a delay of `50` milliseconds.
 2. Method `LoadBoardAsync`: (**1 pt.**)
    - Asynchronously load all lines from the file `filePath`.
    - Return a filled two-dimensional array `bool[,]` of size `rows × cols`.

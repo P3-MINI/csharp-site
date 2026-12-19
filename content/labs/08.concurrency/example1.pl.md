@@ -57,7 +57,7 @@ Otwórz plik `Services/FileService.cs`.
    - Zwróć ścieżki do plików tekstowych znajdujących się bezpośrednio w folderze `folderPath` w postaci `IAsyncEnumerable<string>`.
    - Użyj `Directory.EnumerateFiles`, aby pobrać listę plików `.txt`.
    - Obsłuż `CancellationToken` – jeśli zażądano anulowania, przerwij pętlę.
-   - Przed zwróceniem każdej ścieżki dodaj opóźnienie `100` milisekund.
+   - Przed zwróceniem każdej ścieżki dodaj opóźnienie `50` milisekund.
 2. Metoda `LoadBoardAsync`: (**1 pkt.**)
    - Wczytaj asynchronicznie wszystkie linie w pliku `filePath`.
    - Zwróć wypełnioną tablicę dwuwymiarową `bool[,]` o rozmiarze `rows × cols`.
