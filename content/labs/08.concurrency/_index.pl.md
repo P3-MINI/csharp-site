@@ -30,7 +30,7 @@ async Task<int> CountLinesAsync(string path)
 int count = await CountLinesAsync("data.txt");
 ```
 
-- Metoda używająca `await` musi być oznaczona jako `async`. Zwraca `Task`, `Task<T>` lub – wyłącznie w przypadku procedur obsługi zdarzeń – `void`. Słowo `async` nie tworzy żadnego wątku.
+- Metoda używająca `await` musi być oznaczona jako `async`. Zwykle zwraca `Task` lub `Task<T>` (iterator asynchroniczny zwraca `IAsyncEnumerable<T>`, zob. niżej); `void` jest dozwolone tylko w procedurach obsługi zdarzeń. Słowo `async` nie tworzy żadnego wątku.
 - Wyjątek rzucony w metodzie `async` jest zapisywany w jej zadaniu i ponownie rzucany przez `await`.
 - `await Task.Delay(milliseconds, token)` czeka, nie blokując wątku – to asynchroniczny odpowiednik `Thread.Sleep`.
 - `await Task.WhenAll(first, second)` czeka na kilka zadań naraz, więc ich czasy oczekiwania nakładają się na siebie.
@@ -60,15 +60,15 @@ await foreach (string line in ReadLinesAsync("data.txt"))
 
 Atrybut `[EnumeratorCancellation]` (przestrzeń nazw `System.Runtime.CompilerServices`) pozwala konsumentowi przekazać token za pomocą `ReadLinesAsync(path).WithCancellation(token)`. Tokeny anulowania zostaną omówione w Zadaniu 2.
 
-## Zadanie 1 - Mandelbrot: przyspieszenie obliczeń równoległych
+## Zadanie 1 - Mandelbrot: pomiar wydajności obliczeń równoległych
 
 Wygenerujemy obraz [zbioru Mandelbrota](https://pl.wikipedia.org/wiki/Zbi%C3%B3r_Mandelbrota) na kilka sposobów – w jednym wątku, w wielu wątkach, za pomocą zadań i za pomocą `Parallel.For` – i porównamy ich czasy.
 
 Dla każdego piksela program bierze liczbę zespoloną `c` odpowiadającą jego położeniu i iteruje `z = z² + c`, zaczynając od `z = 0`. Jeśli `|z|` przekroczy `2`, ciąg jest rozbieżny i punkt nie należy do zbioru – im szybciej to nastąpi, tym jaśniejszy piksel. Dla punktów zbioru `|z|` nigdy nie przekracza `2`, więc pętla wykonuje wszystkie `maxIterations` iteracji, a piksel jest czarny. To w tych czarnych pikselach odbywa się niemal całość obliczeń.
 
 ```bash
-dotnet run -c Release                      # default: 10000 iterations, 1500x1500 pixels
-dotnet run -c Release -- 5000 1000 1000    # maxIterations width height
+dotnet run -c Release # default: 10000 iterations, 1500x1500 pixels
+dotnet run -c Release -- 5000 1000 1000 # maxIterations width height
 ```
 
 > [!WARNING]
@@ -140,7 +140,7 @@ Twoje czasy będą inne – zależą od procesora. Program zapisuje plik `Single
 Zaimplementuj `PopulateImage` w `MultiThreadGenerator`:
 
 1. Niech `N = Environment.ProcessorCount` i `rowsPerThread = height / N`.
-2. Wątek `t` oblicza wiersze od `startRow = t * rowsPerThread` do `endRow = startRow + rowsPerThread` (wyłącznie). Ostatni wątek bierze także pozostałe wiersze: jego `endRow` wynosi `height`.
+2. Wątek `t` oblicza wiersze od `startRow = t * rowsPerThread` do `endRow = startRow + rowsPerThread` (bez `endRow`). Ostatni wątek bierze także pozostałe wiersze: jego `endRow` wynosi `height`.
 3. Uruchom wszystkie wątki, a potem wywołaj `Join()` na każdym z nich.
 
 Wątki zapisują do różnych wierszy, więc nie potrzebują żadnej synchronizacji.
@@ -197,7 +197,7 @@ Czasy są podobne: oba generatory tworzą tylko `N` długich porcji pracy, więc
 
 ### Etap 4: Równoważenie obciążenia
 
-Wszystkie procesory logiczne są zajęte, a mimo to przyspieszenie jest dalekie od `N`. Spójrz na obraz: drogie czarne piksele znajdują się w środkowych wierszach. Wątki z górnymi i dolnymi pasami kończą niemal natychmiast i potem bezczynnie czekają, a wątki ze środkowymi pasami wykonują prawie całą pracę. Całkowity czas to czas **najwolniejszego** wątku.
+Używamy wszystkich procesorów logicznych, a mimo to przyspieszenie jest dalekie od `N`. Spójrz na obraz: drogie czarne piksele znajdują się w środkowych wierszach. Wątki z górnymi i dolnymi pasami kończą niemal natychmiast i potem bezczynnie czekają, a wątki ze środkowymi pasami wykonują prawie całą pracę. Całkowity czas to czas **najwolniejszego** wątku.
 
 > [!IMPORTANT]
 > #### Podział statyczny i dynamiczny
@@ -209,7 +209,7 @@ Wszystkie procesory logiczne są zajęte, a mimo to przyspieszenie jest dalekie 
 > [!IMPORTANT]
 > #### `Parallel.For`
 >
-> `Parallel.For(from, to, body)` wywołuje `body(i)` dla każdego `i` od `from` (włącznie) do `to` (wyłącznie) w kilku wątkach puli i kończy działanie, gdy wszystkie iteracje się zakończą:
+> `Parallel.For(from, to, body)` wywołuje `body(i)` dla każdego `i` od `from` (włącznie) do `to` (z wyłączeniem `to`) w kilku wątkach puli i kończy działanie, gdy wszystkie iteracje się zakończą:
 > ```csharp
 > Parallel.For(0, 100, i => Console.WriteLine($"{i} on thread {Environment.CurrentManagedThreadId}"));
 > ```
@@ -241,30 +241,28 @@ Przy tej samej liczbie wątków przeplatanie jest ponad dwa razy szybsze niż pa
 
 ## Zadanie 2 - RayTracer: responsywna aplikacja okienkowa
 
-Na warsztacie 3 napisaliśmy program do śledzenia promieni (ang. *path tracer*), który wypisywał obraz na konsolę. Teraz umieścimy go w oknie aplikacji desktopowej stworzonej w [Avalonii](https://avaloniaui.net/) i sprawimy, że okno będzie responsywne: obraz będzie pojawiał się stopniowo, renderowanie będzie można anulować, a w obliczeniach wezmą udział wszystkie rdzenie.
+Na warsztacie 3 napisaliśmy program do śledzenia promieni (ang. *ray tracer*), który wypisywał obraz na konsolę. Teraz umieścimy go w oknie aplikacji desktopowej stworzonej w [Avalonii](https://avaloniaui.net/) i sprawimy, że okno będzie responsywne: obraz będzie pojawiał się stopniowo, renderowanie będzie można anulować, a w obliczeniach wezmą udział wszystkie rdzenie.
 
 ```bash
-dotnet run
+dotnet run -c Release
 ```
+
+Uruchamiaj ją w konfiguracji Release, tak jak w Zadaniu 1 – w konfiguracji Debug pojedyncze renderowanie trwa około dziesięć razy dłużej.
 
 ### Etap 1: Okno, które nie odpowiada
 
 Pobierz kod startowy poniżej. Jest to aplikacja Avalonia:
 
-```text
-RayTracer/
-├── Tracing/                  <- the ray tracer from Workshop 3
-├── Views/
-│   ├── MainWindow.axaml      <- the layout of the window
-│   ├── MainWindow.axaml.cs   <- the event handlers
-│   └── ImageExtensions.cs    <- copying an Image into an Avalonia bitmap
-└── App.axaml, Program.cs     <- application startup
-```
+- `Tracing/` – program do śledzenia promieni z warsztatu 3,
+- `Views/MainWindow.axaml` – układ okna,
+- `Views/MainWindow.axaml.cs` – procedury obsługi zdarzeń,
+- `Views/ImageExtensions.cs` – kopiowanie `Image` do bitmapy Avalonii,
+- `App.axaml`, `Program.cs` – uruchamianie aplikacji.
 
 Katalog `Tracing` zawiera kod z warsztatu 3 (przestrzeń nazw `RayTracer.Tracing`) z kilkoma dodatkami:
 
 - `Metal` – materiał odbijający jak lustro; jego parametr `Fuzz` (`0`–`1`) rozmywa odbicie.
-- `Scenes.Default()` i `Scenes.DefaultCamera()` – scena z tego tutorialu i kamera renderująca obraz 640x360 ze `100` próbkami na piksel.
+- `Scenes.Default()` i `Scenes.DefaultCamera()` – scena używana w tym zadaniu i kamera renderująca obraz 640x360 ze `100` próbkami na piksel.
 - `Camera.ImageHeight` – wysokość obrazu.
 - `RenderUpdate` i `Camera.RenderProgressive` – używane od Etapu 3; na razie `RenderProgressive` rzuca `NotImplementedException`.
 
@@ -273,7 +271,7 @@ Okno zawiera przyciski `RenderButton` i `CancelButton`, pasek postępu `RenderPr
 > [!TIP]
 > Klasa `RayTracer.Tracing.Image` ma tę samą nazwę co kontrolka Avalonii `Avalonia.Controls.Image`. `MainWindow.axaml.cs` wybiera naszą klasę za pomocą **aliasu using**: `using Image = RayTracer.Tracing.Image;`.
 
-Uruchom aplikację, kliknij **Render** i spróbuj przesunąć okno lub zmienić jego rozmiar w trakcie renderowania. Okno przestaje odpowiadać, dopóki obraz nie będzie gotowy.
+Uruchom aplikację, kliknij **Render** i spróbuj przesunąć okno lub zmienić jego rozmiar w trakcie renderowania. Okno przestaje odpowiadać, dopóki obraz nie będzie gotowy: nie jest odrysowywane i nie reaguje na kliknięcia.
 
 Jak większość frameworków interfejsu użytkownika, Avalonia obsługuje wszystko, co dzieje się w oknie – kliknięcia, klawisze, odrysowywanie – w jednym **wątku UI**, który pobiera zdarzenia z kolejki jedno po drugim. `RenderButton_Click` wykonuje się w tym wątku, więc dopóki renderuje obraz, żadne inne zdarzenie nie jest obsługiwane.
 
@@ -291,7 +289,7 @@ Przeniesiemy renderowanie do wątku z puli wątków, aby wątek UI mógł w tym 
 > Kontrolek można używać **wyłącznie** w wątku UI – zmiana `ProgressText.Text` z innego wątku rzuca `InvalidOperationException`. Gdy `await` zawiesza metodę wykonywaną w wątku UI, zapamiętuje `SynchronizationContext` tego wątku, a metoda zostaje później wznowiona ponownie **w wątku UI**:
 > ```csharp
 > Image image = await Task.Run(() => camera.Render(world)); // Render runs on a pool thread
-> ShowImage(image);                                         // back on the UI thread
+> ShowImage(image); // back on the UI thread
 > ```
 > Kod wewnątrz `Task.Run` nie może dotykać żadnych kontrolek.
 
@@ -335,7 +333,7 @@ sequenceDiagram
     participant Pool as Pula wątków
     UI->>Pool: Task.Run(RenderProgressive)
     Note over UI: wolny - obsługuje kliknięcia i odrysowywanie
-    loop każdy przebieg
+    loop w każdym przebiegu
         Pool->>UI: progress.Report(update)
         Note over UI: funkcja zwrotna: ShowImage, pasek postępu
     end
@@ -344,8 +342,8 @@ sequenceDiagram
 
 W `Camera.cs`:
 
-1. Wydziel z `Render` obliczanie losowego promienia przechodzącego przez piksel `(i, j)` do prywatnej metody `Ray GetRay(int i, int j)` i użyj jej w `Render`.
-2. Dodaj prywatną metodę `Image Average(Vector3[,] sum, int samples)`, która zwraca **nowy** `Image`, w którym każdy piksel jest równy `sum[i, j] / samples`.
+1. Zaimplementuj `GetRay(int i, int j)`: przenieś do niej z `Render` obliczanie losowego promienia przechodzącego przez piksel `(i, j)` i wywołaj ją w `Render`.
+2. Zaimplementuj `Average(Vector3[,] sum, int samples)`, która zwraca **nowy** `Image`, w którym każdy piksel jest równy `sum[i, j] / samples`.
 3. Zaimplementuj `RenderProgressive` (na razie zignoruj `cancellationToken`):
    - Utwórz tablicę `Vector3[,] sum` o rozmiarze obrazu.
    - W każdym przebiegu `sample = 1 ... SamplesPerPixel` dodaj po jednej próbce do każdego piksela: `sum[i, j] += RayColor(GetRay(i, j), MaxDepth, world)`.
@@ -357,9 +355,10 @@ W `Camera.cs`:
 
 W `RenderButton_Click`:
 
-1. Utwórz `Progress<RenderUpdate>`, którego funkcja zwrotna wywołuje `ShowImage(update.Image)`, ustawia `RenderProgress.Value` na procent zakończonych przebiegów i wyświetla w `ProgressText` tekst `Rendering: 7/100 samples per pixel`.
-2. Wywołaj `camera.RenderProgressive(world, progress)` zamiast `camera.Render(world)`.
-3. Po zakończeniu renderowania ustaw `RenderProgress.Value` na `100` i wyświetl całkowity czas.
+1. Na początku renderowania ustaw `RenderProgress.Value` na `0`.
+2. Utwórz `Progress<RenderUpdate>`, którego funkcja zwrotna wywołuje `ShowImage(update.Image)`, ustawia `RenderProgress.Value` na procent zakończonych przebiegów i wyświetla w `ProgressText` tekst `Rendering: 7/100 samples per pixel`.
+3. Wywołaj `camera.RenderProgressive(world, progress)` zamiast `camera.Render(world)`.
+4. Po zakończeniu renderowania ustaw `RenderProgress.Value` na `100` i wyświetl całkowity czas.
 
 > [!NOTE]
 > #### Etap 3
@@ -446,7 +445,7 @@ Po zakończeniu renderowania wyświetl liczbę próbek w `ProgressText`, obok oc
 Done in 0.9 s. Samples taken: 14,476,918 (expected 23,040,000).
 ```
 
-Brakuje ponad jednej trzeciej próbek, mimo że wszystkie zostały obliczone.
+W naszym przebiegu brakowało ponad jednej trzeciej próbek, mimo że wszystkie zostały obliczone.
 
 > [!IMPORTANT]
 > #### Wyścigi
@@ -467,11 +466,11 @@ Brakuje ponad jednej trzeciej próbek, mimo że wszystkie zostały obliczone.
 > ```
 > Dla prostych operacji na jednej zmiennej klasa `Interlocked` udostępnia operacje **atomowe**: `Interlocked.Increment(ref x)`, `Interlocked.Add(ref x, n)`, `Interlocked.CompareExchange(...)`. Są one znacznie tańsze niż blokada. Odczyt wartości typu `long` nie jest atomowy na platformach 32-bitowych; `Interlocked.Read(ref x)` jest atomowy wszędzie.
 
-1. Zabezpiecz inkrementację za pomocą `lock` i uruchom aplikację:
+1. Dodaj do `Camera` pole `private readonly Lock _lock = new();`, zabezpiecz inkrementację za pomocą `lock (_lock)` i uruchom aplikację:
    ```text
    Done in 7.0 s. Samples taken: 23,040,000 (expected 23,040,000).
    ```
-   Liczba jest poprawna, ale renderowanie równoległe jest teraz **wolniejsze niż jednowątkowe**: wszystkie wątki rywalizują o tę samą blokadę 23 miliony razy.
+   Liczba jest poprawna, ale na naszym komputerze renderowanie równoległe jest teraz **wolniejsze niż jednowątkowe**: wszystkie wątki rywalizują o tę samą blokadę 23 miliony razy.
 2. Synchronizuj jak najrzadziej. Usuń blokadę i inkrementację z wewnętrznej pętli, a po każdym wierszu dodaj od razu cały wiersz: `Interlocked.Add(ref _samplesTaken, _imageWidth)`. We właściwości odczytuj wartość za pomocą `Interlocked.Read(ref _samplesTaken)`.
    ```text
    Done in 1.0 s. Samples taken: 23,040,000 (expected 23,040,000).

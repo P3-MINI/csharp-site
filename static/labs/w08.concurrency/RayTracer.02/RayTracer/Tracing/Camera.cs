@@ -115,6 +115,17 @@ public class Camera
         throw new NotImplementedException();
     }
 
+    // A ray through a random point inside pixel (i, j)
+    private Ray GetRay(int i, int j)
+    {
+        throw new NotImplementedException();
+    }
+
+    private Image Average(Vector3[,] sum, int samples)
+    {
+        throw new NotImplementedException();
+    }
+
     private Vector3 RayColor(Ray ray, int depth, IHittable world)
     {
         if (depth <= 0)

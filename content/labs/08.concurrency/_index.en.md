@@ -30,7 +30,7 @@ async Task<int> CountLinesAsync(string path)
 int count = await CountLinesAsync("data.txt");
 ```
 
-- A method using `await` must be marked `async`. It returns `Task`, `Task<T>`, or – only for event handlers – `void`. The `async` keyword does not create any thread.
+- A method using `await` must be marked `async`. It usually returns `Task` or `Task<T>` (an asynchronous iterator returns `IAsyncEnumerable<T>`, see below); `void` is allowed only for event handlers. The `async` keyword does not create any thread.
 - An exception thrown in an `async` method is stored in its task and rethrown by `await`.
 - `await Task.Delay(milliseconds, token)` waits without blocking a thread – the asynchronous counterpart of `Thread.Sleep`.
 - `await Task.WhenAll(first, second)` waits for several tasks at once, so their waiting times overlap.
@@ -67,8 +67,8 @@ We will generate an image of the [Mandelbrot set](https://en.wikipedia.org/wiki/
 For every pixel, the program takes the complex number `c` corresponding to its position and iterates `z = z² + c` starting from `z = 0`. Points whose `|z|` exceeds `2` escape: they are drawn lighter the faster they escape. Points of the set never escape – the loop runs all `maxIterations` times for them, and they are drawn black. Almost all the computation happens in these black pixels.
 
 ```bash
-dotnet run -c Release                      # default: 10000 iterations, 1500x1500 pixels
-dotnet run -c Release -- 5000 1000 1000    # maxIterations width height
+dotnet run -c Release # default: 10000 iterations, 1500x1500 pixels
+dotnet run -c Release -- 5000 1000 1000 # maxIterations width height
 ```
 
 > [!WARNING]
@@ -197,7 +197,7 @@ The times are similar: both generators create only `N` long work items, so the c
 
 ### Stage 4: Load Balancing
 
-All logical processors are busy, yet the speedup is far below `N`. Look at the image: the expensive black pixels are all in the middle rows. The threads with the top and bottom strips finish almost immediately and then sit idle, while the threads with the middle strips do nearly all the work. The total time is the time of the **slowest** thread.
+We use all logical processors, yet the speedup is far below `N`. Look at the image: the expensive black pixels are all in the middle rows. The threads with the top and bottom strips finish almost immediately and then sit idle, while the threads with the middle strips do nearly all the work. The total time is the time of the **slowest** thread.
 
 > [!IMPORTANT]
 > #### Static and dynamic partitioning
@@ -244,22 +244,20 @@ With the same number of threads, interleaving is more than twice as fast as stri
 In Workshop 3, you wrote a path tracer that printed the image to the console. Now we will put it into a desktop window made with [Avalonia](https://avaloniaui.net/) and make the window responsive: the image will appear progressively, the rendering can be canceled, and all cores will take part in it.
 
 ```bash
-dotnet run
+dotnet run -c Release
 ```
+
+Run it in the Release configuration, as in Task 1 – in Debug, a single rendering takes about ten times longer.
 
 ### Stage 1: The Frozen Window
 
 Download the starter code below. It is an Avalonia application:
 
-```text
-RayTracer/
-├── Tracing/                  <- the ray tracer from Workshop 3
-├── Views/
-│   ├── MainWindow.axaml      <- the layout of the window
-│   ├── MainWindow.axaml.cs   <- the event handlers
-│   └── ImageExtensions.cs    <- copying an Image into an Avalonia bitmap
-└── App.axaml, Program.cs     <- application startup
-```
+- `Tracing/` – the ray tracer from Workshop 3,
+- `Views/MainWindow.axaml` – the layout of the window,
+- `Views/MainWindow.axaml.cs` – the event handlers,
+- `Views/ImageExtensions.cs` – copying an `Image` into an Avalonia bitmap,
+- `App.axaml`, `Program.cs` – application startup.
 
 `Tracing` contains the code of Workshop 3 (namespace `RayTracer.Tracing`) with a few additions:
 
@@ -273,7 +271,7 @@ The window has the buttons `RenderButton` and `CancelButton`, the progress bar `
 > [!TIP]
 > `RayTracer.Tracing.Image` has the same name as the Avalonia control `Avalonia.Controls.Image`. `MainWindow.axaml.cs` chooses ours with a **using alias**: `using Image = RayTracer.Tracing.Image;`.
 
-Run the application, click **Render**, and try to move or resize the window during the rendering. The window freezes until the image is ready.
+Run the application, click **Render**, and try to move or resize the window during the rendering. The window stops responding until the image is ready: it is not redrawn and does not react to clicks.
 
 Avalonia, like most UI frameworks, handles everything that happens in the window – clicks, keys, redrawing – on a single **UI thread**, which takes events from a queue one by one. `RenderButton_Click` runs on this thread, so while it renders, no other event is handled.
 
@@ -291,7 +289,7 @@ We will move the rendering to a thread pool thread, so the UI thread can handle 
 > Controls may be used **only** on the UI thread – changing `ProgressText.Text` from another thread throws an `InvalidOperationException`. When `await` suspends a method running on the UI thread, it remembers the thread's `SynchronizationContext`, and the method later continues **on the UI thread** again:
 > ```csharp
 > Image image = await Task.Run(() => camera.Render(world)); // Render runs on a pool thread
-> ShowImage(image);                                         // back on the UI thread
+> ShowImage(image); // back on the UI thread
 > ```
 > The code inside `Task.Run` must not touch any controls.
 
@@ -344,8 +342,8 @@ sequenceDiagram
 
 In `Camera.cs`:
 
-1. Extract the computation of a random ray through pixel `(i, j)` from `Render` to a private method `Ray GetRay(int i, int j)`, and use it in `Render`.
-2. Add a private method `Image Average(Vector3[,] sum, int samples)`, returning a **new** `Image` with every pixel equal to `sum[i, j] / samples`.
+1. Implement `GetRay(int i, int j)`: move the computation of a random ray through pixel `(i, j)` from `Render` into it, and call it in `Render`.
+2. Implement `Average(Vector3[,] sum, int samples)`, returning a **new** `Image` with every pixel equal to `sum[i, j] / samples`.
 3. Implement `RenderProgressive` (ignore `cancellationToken` for now):
    - Create `Vector3[,] sum` of the size of the image.
    - For each pass `sample = 1 ... SamplesPerPixel`, add one sample to every pixel: `sum[i, j] += RayColor(GetRay(i, j), MaxDepth, world)`.
@@ -357,9 +355,10 @@ In `Camera.cs`:
 
 In `RenderButton_Click`:
 
-1. Create a `Progress<RenderUpdate>` whose callback calls `ShowImage(update.Image)`, sets `RenderProgress.Value` to the percentage of done passes, and sets `ProgressText` to `Rendering: 7/100 samples per pixel`.
-2. Call `camera.RenderProgressive(world, progress)` instead of `camera.Render(world)`.
-3. After the rendering, set `RenderProgress.Value` to `100` and show the total time.
+1. At the start of the rendering, set `RenderProgress.Value` to `0`.
+2. Create a `Progress<RenderUpdate>` whose callback calls `ShowImage(update.Image)`, sets `RenderProgress.Value` to the percentage of done passes, and sets `ProgressText` to `Rendering: 7/100 samples per pixel`.
+3. Call `camera.RenderProgressive(world, progress)` instead of `camera.Render(world)`.
+4. After the rendering, set `RenderProgress.Value` to `100` and show the total time.
 
 > [!NOTE]
 > #### Stage 3
@@ -446,7 +445,7 @@ After the rendering, show the count in `ProgressText`, next to the expected `ima
 Done in 0.9 s. Samples taken: 14,476,918 (expected 23,040,000).
 ```
 
-More than a third of the samples are missing, although all of them were computed.
+In our run, more than a third of the samples are missing, although all of them were computed.
 
 > [!IMPORTANT]
 > #### Race conditions
@@ -467,11 +466,11 @@ More than a third of the samples are missing, although all of them were computed
 > ```
 > For simple operations on one variable, the `Interlocked` class provides **atomic** operations: `Interlocked.Increment(ref x)`, `Interlocked.Add(ref x, n)`, `Interlocked.CompareExchange(...)`. They are much cheaper than a lock. Reading a `long` is not atomic on 32-bit platforms; `Interlocked.Read(ref x)` is atomic everywhere.
 
-1. Protect the increment with a `lock` and run the application:
+1. Add the field `private readonly Lock _lock = new();` to `Camera`, protect the increment with `lock (_lock)` and run the application:
    ```text
    Done in 7.0 s. Samples taken: 23,040,000 (expected 23,040,000).
    ```
-   The count is correct, but the parallel rendering is now **slower than the single-threaded one**: all threads fight for the same lock 23 million times.
+   The count is correct, but on our computer the parallel rendering is now **slower than the single-threaded one**: all threads fight for the same lock 23 million times.
 2. Synchronize as rarely as possible. Remove the lock and the increment from the inner loop, and after each row add the whole row at once: `Interlocked.Add(ref _samplesTaken, _imageWidth)`. Read the property with `Interlocked.Read(ref _samplesTaken)`.
    ```text
    Done in 1.0 s. Samples taken: 23,040,000 (expected 23,040,000).
