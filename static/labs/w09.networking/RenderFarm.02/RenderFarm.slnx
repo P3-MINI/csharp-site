@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="RenderFarm.Protocol/RenderFarm.Protocol.csproj" />
+  <Project Path="RenderFarm.Server/RenderFarm.Server.csproj" />
+  <Project Path="RenderFarm.Tests/RenderFarm.Tests.csproj" />
+  <Project Path="RenderFarm.Tracing/RenderFarm.Tracing.csproj" />
+  <Project Path="RenderFarm.Worker/RenderFarm.Worker.csproj" />
+</Solution>
