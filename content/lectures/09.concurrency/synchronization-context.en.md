@@ -43,6 +43,7 @@ public class MySynchronizationContext : SynchronizationContext, IDisposable
 
     private void ProcessQueue()
     {
+        SetSynchronizationContext(this);
         foreach (var (callback, state) in _workItems.GetConsumingEnumerable())
         {
             try
@@ -64,7 +65,7 @@ public class MySynchronizationContext : SynchronizationContext, IDisposable
 }
 ```
 
-For brevity, only `Post` is overridden – the `Send` method inherited from `SynchronizationContext` invokes the delegate synchronously on the calling thread, not on the processing thread.
+Calling `SetSynchronizationContext(this)` inside `ProcessQueue` associates this context with the processing thread, so code running inside posted callbacks sees `SynchronizationContext.Current` set to this instance. As a result, an `await` inside such a callback captures this context, and the code after it resumes on the processing thread. For brevity, only `Post` is overridden – the `Send` method inherited from `SynchronizationContext` invokes the delegate synchronously on the calling thread, not on the processing thread.
 
 Such a synchronization context allows code to be executed on this thread from anywhere:
 

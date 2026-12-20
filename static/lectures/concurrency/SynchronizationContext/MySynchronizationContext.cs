@@ -27,6 +27,7 @@ public class MySynchronizationContext : SynchronizationContext, IDisposable
 
     private void ProcessQueue()
     {
+        SetSynchronizationContext(this);
         foreach (var (callback, state) in _workItems.GetConsumingEnumerable())
         {
             try

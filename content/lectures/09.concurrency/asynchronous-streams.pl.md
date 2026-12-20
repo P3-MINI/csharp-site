@@ -1,6 +1,6 @@
 ---
 title: "Asynchroniczne sekwencje"
-weight: 60
+weight: 50
 ---
 
 # Asynchroniczne sekwencje
@@ -101,7 +101,7 @@ public class Program
 {
     public static async Task Main()
     {
-        CancellationTokenSource cts = new CancellationTokenSource(2500);
+        using CancellationTokenSource cts = new CancellationTokenSource(2500);
         try
         {
             await foreach (int i in RangeAsync(0, 100, 50).WithCancellation(cts.Token))
@@ -126,6 +126,26 @@ public class Program
     }
 }
 ```
+
+## `Task.WhenEach`
+
+`Task.WhenEach` (.NET 9) to wbudowany przykład asynchronicznej sekwencji: przyjmuje kolekcję zadań i zwraca `IAsyncEnumerable<Task<TResult>>` (lub `IAsyncEnumerable<Task>`), dostarczając kolejne zadania w kolejności ich zakończenia. Pozwala to przetwarzać wyniki, gdy tylko są dostępne, bez wielokrotnego wywoływania `Task.WhenAny` i usuwania zakończonego zadania z listy.
+
+```csharp
+Task<int>[] tasks =
+[
+    CountPrimesAsync(0, 3_000_000),
+    CountPrimesAsync(3_000_000, 4_000_000),
+    CountPrimesAsync(4_000_000, 5_000_000)
+];
+
+await foreach (Task<int> completedTask in Task.WhenEach(tasks))
+{
+    Console.WriteLine($"Primes: {await completedTask}");
+}
+```
+
+`CountPrimesAsync(start, end)` to metoda z przykładu w części [Programowanie asynchroniczne]({{< ref "/lectures/09.concurrency/asynchronous-programming" >}}). Każde zwrócone zadanie jest już zakończone, więc `await` od razu zwraca jego wynik (lub rzuca ponownie wyjątek, którym zadanie się zakończyło).
 
 ## LINQ
 

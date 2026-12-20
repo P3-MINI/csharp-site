@@ -77,8 +77,8 @@ weight: 10
 - [Tasks]({{< ref "09.concurrency/tasks" >}})
 - [Synchronization Context]({{< ref "09.concurrency/synchronization-context" >}})
 - [Asynchronous Programming]({{< ref "09.concurrency/asynchronous-programming" >}})
-- [Parallel]({{< ref "09.concurrency/parallel" >}})
 - [Asynchronous Sequences]({{< ref "09.concurrency/asynchronous-streams" >}})
+- [Parallel]({{< ref "09.concurrency/parallel" >}})
 
 ## Inter-Process Communication
 

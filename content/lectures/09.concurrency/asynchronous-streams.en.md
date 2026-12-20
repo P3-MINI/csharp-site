@@ -1,6 +1,6 @@
 ---
 title: "Asynchronous Sequences"
-weight: 60
+weight: 50
 ---
 
 # Asynchronous Sequences
@@ -101,7 +101,7 @@ public class Program
 {
     public static async Task Main()
     {
-        CancellationTokenSource cts = new CancellationTokenSource(2500);
+        using CancellationTokenSource cts = new CancellationTokenSource(2500);
         try
         {
             await foreach (int i in RangeAsync(0, 100, 50).WithCancellation(cts.Token))
@@ -126,6 +126,26 @@ public class Program
     }
 }
 ```
+
+## `Task.WhenEach`
+
+`Task.WhenEach` (.NET 9) is a built-in example of an asynchronous sequence: it takes a collection of tasks and returns `IAsyncEnumerable<Task<TResult>>` (or `IAsyncEnumerable<Task>`) yielding them in the order in which they complete. This allows processing results as soon as they are available, without repeatedly calling `Task.WhenAny` and removing the finished task from a list.
+
+```csharp
+Task<int>[] tasks =
+[
+    CountPrimesAsync(0, 3_000_000),
+    CountPrimesAsync(3_000_000, 4_000_000),
+    CountPrimesAsync(4_000_000, 5_000_000)
+];
+
+await foreach (Task<int> completedTask in Task.WhenEach(tasks))
+{
+    Console.WriteLine($"Primes: {await completedTask}");
+}
+```
+
+`CountPrimesAsync(start, end)` is the method from the [Asynchronous Programming]({{< ref "/lectures/09.concurrency/asynchronous-programming" >}}) example. Each yielded task has already completed, so `await` returns its result immediately (or rethrows the exception the task ended with).
 
 ## LINQ
 

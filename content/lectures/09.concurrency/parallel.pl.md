@@ -1,6 +1,6 @@
 ---
 title: "Parallel"
-weight: 50
+weight: 60
 ---
 
 # Parallel
@@ -34,28 +34,21 @@ public class Program
     public static void Main()
     {
         Parallel.Invoke(
-            () => DownloadFile("https://pages.mini.pw.edu.pl/~hermant/Tomek.jpg", "hermant.jpg"),
-            () => DownloadFile("https://pages.mini.pw.edu.pl/~aszklarp/images/me.jpg", "aszklarp.jpg"),
-            () => DownloadFile("https://cadcam.mini.pw.edu.pl/static/media/kadra8.7b107dbb.jpg", "sobotkap.jpg"));
+            () => Console.WriteLine($"Primes [0, 1M): {CountPrimes(0, 1_000_000)}"),
+            () => Console.WriteLine($"Primes [1M, 2M): {CountPrimes(1_000_000, 1_000_000)}"),
+            () => Console.WriteLine($"Primes [2M, 3M): {CountPrimes(2_000_000, 1_000_000)}"));
     }
 
-    private static void DownloadFile(string url, string outputPath)
+    private static int CountPrimes(int from, int count)
+        => Enumerable.Range(from, count).Count(IsPrime);
+
+    private static bool IsPrime(int number)
     {
-        using HttpClient httpClient = new HttpClient();
-        try
-        {
-            var response = httpClient.GetAsync(url).Result;
-            response.EnsureSuccessStatusCode();
-
-            var content = response.Content.ReadAsByteArrayAsync().Result;
-            File.WriteAllBytes(outputPath, content);
-
-            Console.WriteLine($"{outputPath} downloaded successfully.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error downloading {url}: {ex.Message}");
-        }
+        if (number < 2) return false;
+        int boundary = (int)Math.Sqrt(number);
+        for (int i = 2; i <= boundary; i++)
+            if (number % i == 0) return false;
+        return true;
     }
 }
 ```
@@ -173,54 +166,56 @@ public class Program
 {
     public static void Main()
     {
-        List<(string, string)> urls =
+        (int From, int Count)[] ranges =
         [
-            ("https://pages.mini.pw.edu.pl/~hermant/Tomek.jpg", "hermant.jpg"),
-            ("https://pages.mini.pw.edu.pl/~aszklarp/images/me.jpg", "aszklarp.jpg"),
-            ("https://pages.mini.pw.edu.pl/~rafalkoj/templates/mini/images/photo.jpg", "rafalkoj.jpg"),
-            ("https://pages.mini.pw.edu.pl/~kaczmarskik/krzysztof.jpg", "kaczmarskik.jpg"),
-            ("https://cadcam.mini.pw.edu.pl/static/media/kadra8.7b107dbb.jpg", "sobotkap.jpg")
+            (0, 1_000_000),
+            (1_000_000, 1_000_000),
+            (2_000_000, 1_000_000),
+            (3_000_000, 1_000_000)
         ];
 
-        Parallel.ForEach(urls, ((string url, string output) tuple) =>
+        Parallel.ForEach(ranges, range =>
         {
-            DownloadFile(tuple.url, tuple.output);
+            int primes = CountPrimes(range.From, range.Count);
+            Console.WriteLine($"Primes [{range.From}, {range.From + range.Count}): {primes}");
         });
     }
 
-    private static void DownloadFile(string url, string outputPath)
+    private static int CountPrimes(int from, int count)
+        => Enumerable.Range(from, count).Count(IsPrime);
+
+    private static bool IsPrime(int number)
     {
-        using HttpClient httpClient = new HttpClient();
-        try
-        {
-            var response = httpClient.GetAsync(url).Result;
-            response.EnsureSuccessStatusCode();
-
-            var content = response.Content.ReadAsByteArrayAsync().Result;
-            File.WriteAllBytes(outputPath, content);
-
-            Console.WriteLine($"{outputPath} downloaded successfully.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error downloading {url}: {ex.Message}");
-        }
+        if (number < 2) return false;
+        int boundary = (int)Math.Sqrt(number);
+        for (int i = 2; i <= boundary; i++)
+            if (number % i == 0) return false;
+        return true;
     }
 }
 ```
 
 ## Parallel.ForEachAsync i Parallel.ForAsync
 
-`Parallel.For` i `Parallel.ForEach` blokują wątek wywołujący i są przeznaczone do pracy synchronicznej (obliczeniowej). Do operacji asynchronicznych (np. wejścia-wyjścia) służą ich asynchroniczne odpowiedniki: `Parallel.ForEachAsync` (.NET 6) i `Parallel.ForAsync` (.NET 8). Ich ciałem jest asynchroniczny delegat, który przyjmuje element (lub indeks) oraz `CancellationToken` i zwraca `ValueTask`. Metody te zwracają `Task`, który kończy się, gdy zakończą się wszystkie iteracje. Domyślnie współbieżnie wykonuje się co najwyżej `Environment.ProcessorCount` iteracji; można to zmienić za pomocą obiektu `ParallelOptions` (opisanego poniżej). Poniższy przykład pobiera pliki z listy `urls` z poprzedniego przykładu:
+`Parallel.For` i `Parallel.ForEach` blokują wątek wywołujący i są przeznaczone do pracy synchronicznej (obliczeniowej). Do operacji asynchronicznych (np. sieciowego lub dyskowego wejścia-wyjścia) należy unikać blokującego `.Result` wewnątrz `Parallel.ForEach` (oraz tworzenia nowego `HttpClient` dla każdego żądania) i zamiast tego użyć ich asynchronicznych odpowiedników: `Parallel.ForEachAsync` (.NET 6) oraz `Parallel.ForAsync` (.NET 8). Ich ciałem jest asynchroniczny delegat, który przyjmuje element (lub indeks) oraz `CancellationToken` i zwraca `ValueTask`. Metody te zwracają `Task`, który kończy się, gdy zakończą się wszystkie iteracje. Domyślnie współbieżnie wykonuje się co najwyżej `Environment.ProcessorCount` iteracji; można to zmienić za pomocą obiektu `ParallelOptions` (opisanego poniżej):
 
 ```csharp
+List<(string Url, string Output)> urls =
+[
+    ("https://pages.mini.pw.edu.pl/~hermant/Tomek.jpg", "hermant.jpg"),
+    ("https://pages.mini.pw.edu.pl/~aszklarp/images/me.jpg", "aszklarp.jpg"),
+    ("https://pages.mini.pw.edu.pl/~rafalkoj/templates/mini/images/photo.jpg", "rafalkoj.jpg"),
+    ("https://pages.mini.pw.edu.pl/~kaczmarskik/krzysztof.jpg", "kaczmarskik.jpg"),
+    ("https://cadcam.mini.pw.edu.pl/static/media/kadra8.7b107dbb.jpg", "sobotkap.jpg")
+];
+
 using HttpClient httpClient = new HttpClient();
 
-await Parallel.ForEachAsync(urls, async ((string url, string output) tuple, CancellationToken token) =>
+await Parallel.ForEachAsync(urls, async (item, token) =>
 {
-    byte[] content = await httpClient.GetByteArrayAsync(tuple.url, token);
-    await File.WriteAllBytesAsync(tuple.output, content, token);
-    Console.WriteLine($"{tuple.output} downloaded successfully.");
+    byte[] content = await httpClient.GetByteArrayAsync(item.Url, token);
+    await File.WriteAllBytesAsync(item.Output, content, token);
+    Console.WriteLine($"{item.Output} downloaded successfully.");
 });
 
 await Parallel.ForAsync(0, 10, async (i, token) =>
@@ -246,7 +241,7 @@ public class Program
 {
     public static void Main()
     {
-        CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using CancellationTokenSource cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         ParallelOptions options = new ParallelOptions
         {
             MaxDegreeOfParallelism = 4,

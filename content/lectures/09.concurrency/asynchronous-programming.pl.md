@@ -28,7 +28,7 @@ Transformacja ta obejmuje kilka kroków:
 3. Przechwycenie kontekstu: Jeśli operacja nie jest zakończona, `await` przechwytuje bieżący `SynchronizationContext`. Jest to kluczowe w aplikacjach UI, aby móc wrócić na główny wątek.
 4. `OnCompleted`: Rejestrowana jest "kontynuacja" – czyli reszta metody. Ten kod zostanie wywołany w przyszłości, gdy zadanie się zakończy.
 5. Powrót do kontekstu: Wewnątrz kontynuacji sprawdzany jest przechwycony kontekst. Jeśli istnieje (np. w aplikacji okienkowej), reszta kodu jest przekazywana (`Post`) do wykonania w miejscu wskazywanym przez kontekst synchronizacji. W przeciwnym razie kod jest wykonywany na wątku z puli.
-6. `GetResult()`: Na samym końcu wywoływana jest metoda `GetResult()`, która zwraca wynik operacji lub rzuca wyjątek, jeśli zadanie zakończyło się błędem.
+6. `GetResult()`: Na samym końcu wywoływana jest metoda `GetResult()`, która zwraca wynik operacji lub rzuca bezpośrednio oryginalny wyjątek, jeśli zadanie zakończyło się błędem (w odróżnieniu od `Wait()` i `.Result`, **nie** opakowuje go w `AggregateException`).
 
 ```csharp
 var awaiter = expression.GetAwaiter();
@@ -61,6 +61,9 @@ else
 ```
 
 > [!NOTE]
+> Powyższy kod jest koncepcyjną ilustracją działania `await`. W rzeczywistości przechwytywaniem `SynchronizationContext.Current` zajmuje się wewnętrznie `TaskAwaiter.OnCompleted`, a kompilator przekształca metodę `async` w maszynę stanów implementującą `IAsyncStateMachine` (strukturę w kompilacji Release, klasę w kompilacji Debug) zamiast zagnieżdżonych lambd.
+
+> [!NOTE]
 > Zachowanie domyślnego przechwytywania kontekstu przez `await` można wyłączyć, używając `await expression.ConfigureAwait(false)`.
 
 Od .NET 8 typy `Task` i `Task<TResult>` mają również przeciążenie `ConfigureAwait(ConfigureAwaitOptions options)`, które przyjmuje kombinację flag:
@@ -76,6 +79,9 @@ Task task = Task.Run(() => throw new InvalidOperationException("Boom"));
 await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 Console.WriteLine(task.Status); // Faulted
 ```
+
+> [!WARNING]
+> **Unikaj blokującego czekania na kod asynchroniczny (`.Wait()` / `.Result`), gdy aktywny jest jednowątkowy `SynchronizationContext`** (np. na wątku UI lub wewnątrz `MySynchronizationContext`). Prowadzi to do **zakleszczenia (*deadlock*)**: wątek blokuje się, czekając na zakończenie zadania, podczas gdy kontynuacja po `await` jest kolejkowana (`Post`) z powrotem na ten sam zablokowany wątek i nigdy nie może się wykonać. Używaj `await` w całym łańcuchu wywołań (*async all the way*), a w kodzie bibliotek, który nie potrzebuje kontekstu wywołującego, stosuj `ConfigureAwait(false)`.
 
 > [!INFO]
 > Przykład ilustrujący przełączanie wątków:
@@ -130,9 +136,6 @@ async Task<int> GetPrimesCountAsync()
 
 > [!NOTE] 
 > Wyrażenia lambda również mogą być asynchroniczne. Obowiązują w nich te same zasady, co dla zwykłych metod asynchronicznych.
-
-> [!NOTE]
-> C# wspiera również asynchroniczne sekwencje poprzez interfejs `IAsyncEnumerable` i konstrukcję `await foreach`. Chociaż sam `yield return` w bloku iteratora jest zawsze synchroniczny, to cały iterator może pobierać dane asynchronicznie, zawieszając swoje działanie między kolejnymi elementami.
 
 > [!INFO]
 > Przykład aplikacji okienkowej z asynchronicznym wywołaniem:
@@ -205,6 +208,7 @@ int[] primesCounts = await Task.WhenAll(task1, task2);
 
 * Jeśli `Task.WhenAll` dostaje kolekcję `Task`, zwraca `Task`.
 * Jeśli dostaje kolekcję `Task<TResult>`, zwraca `Task<TResult[]>`, czyli zadanie, którego wynikiem jest tablica wyników ze wszystkich ukończonych zadań (w tej samej kolejności, w jakiej były zadania wejściowe).
+* Jeśli więcej niż jedno zadanie zakończy się wyjątkiem, `await Task.WhenAll(...)` rzuci ponownie tylko **pierwszy** z nich. Wszystkie wyjątki są nadal dostępne przez właściwość `Exception` (`AggregateException`) zwróconego zadania.
 
 ### `Task.WhenAny`
 
@@ -221,25 +225,8 @@ Console.WriteLine($"Primes: {await completedTask}");
 * Zewnętrzny `Task` kończy się, gdy dowolne zadanie z kolekcji się zakończy.
 * Wynikiem zewnętrznego `Task`a jest ten wewnętrzny `Task`, który właśnie się zakończył. Trzeba go odpakować (np. kolejnym `await`), aby dostać się do jego wyniku.
 
-### `Task.WhenEach`
-
-`Task.WhenEach` (.NET 9) zwraca asynchroniczną sekwencję (`IAsyncEnumerable<Task<TResult>>` lub `IAsyncEnumerable<Task>`), w której przekazane zadania pojawiają się w kolejności ich zakończenia. Pozwala to przetwarzać wyniki, gdy tylko są dostępne, bez wielokrotnego wywoływania `Task.WhenAny` i usuwania zakończonego zadania z listy.
-
-```csharp
-Task<int>[] tasks =
-[
-    CountPrimesAsync(0, 3_000_000),
-    CountPrimesAsync(3_000_000, 4_000_000),
-    CountPrimesAsync(4_000_000, 5_000_000)
-];
-
-await foreach (Task<int> completedTask in Task.WhenEach(tasks))
-{
-    Console.WriteLine($"Primes: {await completedTask}");
-}
-```
-
-Zwracane zadania są już zakończone, więc `await` od razu zwraca ich wynik (lub rzuca wyjątek, którym zakończyło się zadanie). Instrukcja `await foreach` jest opisana w części [Asynchroniczne sekwencje]({{< ref "/lectures/09.concurrency/asynchronous-streams" >}}).
+> [!NOTE]
+> Od .NET 9 metoda `Task.WhenEach` pozwala przetwarzać zadania w kolejności ich kończenia za pomocą `await foreach`, bez ręcznej pętli z `Task.WhenAny`. Jest opisana w części [Asynchroniczne sekwencje]({{< ref "/lectures/09.concurrency/asynchronous-streams#taskwheneach" >}}).
 
 ## Anulowanie zadań
 
@@ -262,7 +249,7 @@ class Program
 {
     private static async Task Main()
     {
-        var cancellationSource = new CancellationTokenSource(5000);
+        using var cancellationSource = new CancellationTokenSource(5000);
         try
         {
             List<int> primes = await GetPrimesAsync(2, cancellationSource.Token);

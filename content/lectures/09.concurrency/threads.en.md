@@ -142,6 +142,9 @@ static void Main()
 }
 ```
 
+> [!NOTE]
+> Because the window between checking `_done` and setting `_done = true` is very narrow, a single run of this program usually prints `Done` only once. To reproduce printing `Done` twice reliably, insert `Thread.Sleep(1)` just before `_done = true` (`Thread.Yield()` also makes the race much more likely), or run the test in a loop.
+
 ### The `lock` Statement
 
 In C#, the simplest synchronization primitive is the `lock` statement, which guarantees that a given block of code (critical section) will be executed by only one thread at a time. Other threads are blocked until the thread that entered the critical section exits it.

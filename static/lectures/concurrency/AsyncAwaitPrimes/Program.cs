@@ -1,4 +1,4 @@
-﻿namespace AyncAwaitPrimes;
+﻿namespace AsyncAwaitPrimes;
 
 class Program
 {

@@ -93,12 +93,26 @@ class Program
 }
 ```
 
+## Long-running tasks
+
+To avoid blocking a thread pool thread for too long, tasks should ideally last no more than a few hundred milliseconds. If you need to create a task that will run for a longer period, you can do so using the `Task.Factory.StartNew` method with the `TaskCreationOptions.LongRunning` option. A dedicated thread will be created for such a task.
+
+```csharp
+Task<int> t = Task.Factory.StartNew(() =>
+{
+    Console.WriteLine($"{Thread.CurrentThread.Name}");
+    return CountPrimes(2, 10_000_000);
+}, TaskCreationOptions.LongRunning);
+
+t.Wait();
+```
+
 ## Continuations
 
 Instead of blocking a thread with `Wait()` or `.Result`, you can attach a subsequent operation to the task. The `task.ContinueWith(...)` method is used for this purpose. It allows you to create chains of asynchronous operations without blocking threads.
 
 ```csharp
-Task<int> t = Task.Run(() => CountPrimes(1000000, 1000000));
+Task<int> t = Task.Run(() => CountPrimes(1_000_000, 1_000_000));
 
 Task continuation = t.ContinueWith((Task<int> task) =>
 {
@@ -108,19 +122,8 @@ Task continuation = t.ContinueWith((Task<int> task) =>
 continuation.Wait();
 ```
 
-## Long-running tasks
-
-To avoid blocking a thread pool thread for too long, tasks should ideally last no more than a few hundred milliseconds. If you need to create a task that will run for a longer period, you can do so using the `Task.Factory.StartNew` method with the `TaskCreationOptions.LongRunning` option. A dedicated thread will be created for such a task.
-
-```csharp
-Task<int> t = Task.Factory.StartNew(() =>
-{
-    Console.WriteLine($"{Thread.CurrentThread.Name}");
-    return CountPrimes(2, 1_000_000_000);
-}, TaskCreationOptions.LongRunning);
-
-t.Wait();
-```
+> [!NOTE]
+> Chaining multiple `ContinueWith` callbacks together with exception handling quickly becomes verbose and hard to follow. Modern C# solves this with `async` and `await`, described in [Asynchronous Programming]({{< ref "/lectures/09.concurrency/asynchronous-programming" >}}).
 
 > [!INFO]
 > Source code:

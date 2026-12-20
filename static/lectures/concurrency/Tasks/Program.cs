@@ -7,8 +7,8 @@ class Program
         CreateTask();
         ReturningValueFromTask();
         ExceptionHandling();
-        TaskContinuations();
         LongRunningTasks();
+        TaskContinuations();
     }
 
     public static void CreateTask()
@@ -70,25 +70,25 @@ class Program
         throw new Exception("Unhandled exception");
     }
     
+    public static void LongRunningTasks()
+    {
+        Task<int> t = Task.Factory.StartNew(() =>
+        {
+            Console.WriteLine($"{Thread.CurrentThread.Name}");
+            return CountPrimes(2, 10_000_000);
+        }, TaskCreationOptions.LongRunning);
+        
+        t.Wait();
+    }
+
     public static void TaskContinuations()
     {
-        Task<int> t = Task.Run(() => CountPrimes(1000000, 1000000));
+        Task<int> t = Task.Run(() => CountPrimes(1_000_000, 1_000_000));
         Task continuation = t.ContinueWith((Task<int> task) =>
         {
             Console.WriteLine($"Primes(1000000, 2000000): {task.Result}");
         });
 
         continuation.Wait();
-    }
-
-    public static void LongRunningTasks()
-    {
-        Task<int> t = Task.Factory.StartNew(() =>
-        {
-            Console.WriteLine($"{Thread.CurrentThread.Name}");
-            return CountPrimes(2, 1_000_000_000);
-        }, TaskCreationOptions.LongRunning);
-        
-        t.Wait();
     }
 }

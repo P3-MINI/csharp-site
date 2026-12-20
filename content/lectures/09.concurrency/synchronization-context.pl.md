@@ -43,6 +43,7 @@ public class MySynchronizationContext : SynchronizationContext, IDisposable
 
     private void ProcessQueue()
     {
+        SetSynchronizationContext(this);
         foreach (var (callback, state) in _workItems.GetConsumingEnumerable())
         {
             try
@@ -64,7 +65,7 @@ public class MySynchronizationContext : SynchronizationContext, IDisposable
 }
 ```
 
-Dla zwięzłości nadpisana jest tylko metoda `Post` – odziedziczona z `SynchronizationContext` metoda `Send` wywołuje delegat synchronicznie na wątku wywołującym, a nie na wątku przetwarzającym.
+Wywołanie `SetSynchronizationContext(this)` w `ProcessQueue` wiąże ten kontekst z wątkiem przetwarzającym, dzięki czemu kod wykonywany wewnątrz przekazanych delegatów widzi `SynchronizationContext.Current` ustawione na tę instancję. W efekcie `await` wewnątrz takiego delegata przechwytuje ten kontekst, a kod po nim jest wznawiany na wątku przetwarzającym. Dla zwięzłości nadpisana jest tylko metoda `Post` – odziedziczona z `SynchronizationContext` metoda `Send` wywołuje delegat synchronicznie na wątku wywołującym, a nie na wątku przetwarzającym.
 
 Taki kontekst synchronizacji pozwala na wykonanie kodu na tym wątku z dowolnego miejsca:
 

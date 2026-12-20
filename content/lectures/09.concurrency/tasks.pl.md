@@ -93,12 +93,26 @@ class Program
 }
 ```
 
+## Długie zadania
+
+Żeby nie blokować wątku z puli na zbyt długo, zadania powinny trwać maksymalnie kilkaset milisekund. Jeżeli potrzebujemy stworzyć zadanie, które będzie trwało dłużej, można to zrobić za pomocą metody `Task.Factory.StartNew` z opcją `TaskCreationOptions.LongRunning`. Dla takiego zadania stworzony zostanie dedykowany wątek.
+
+```csharp
+Task<int> t = Task.Factory.StartNew(() =>
+{
+    Console.WriteLine($"{Thread.CurrentThread.Name}");
+    return CountPrimes(2, 10_000_000);
+}, TaskCreationOptions.LongRunning);
+
+t.Wait();
+```
+
 ## Kontynuacje
 
 Zamiast blokować wątek za pomocą `Wait()` lub `.Result`, do zadania można podpiąć kolejną operację. Służy do tego metoda `task.ContinueWith(...)`. Pozwala to tworzyć łańcuchy operacji asynchronicznych bez blokowania wątków.
 
 ```csharp
-Task<int> t = Task.Run(() => CountPrimes(1000000, 1000000));
+Task<int> t = Task.Run(() => CountPrimes(1_000_000, 1_000_000));
 
 Task continuation = t.ContinueWith((Task<int> task) =>
 {
@@ -108,19 +122,8 @@ Task continuation = t.ContinueWith((Task<int> task) =>
 continuation.Wait();
 ```
 
-## Długie zadania
-
-Żeby nie blokować wątku z puli na zbyt długo, zadania powinny trwać maksymalnie kilkaset milisekund. Jeżeli potrzebujemy stworzyć zadanie, które będzie trwało dłużej, można to zrobić za pomocą metody `Task.Factory.StartNew` z opcją `TaskCreationOptions.LongRunning`. Dla takiego zadania stworzony zostanie dedykowany wątek.
-
-```csharp
-Task<int> t = Task.Factory.StartNew(() =>
-{
-    Console.WriteLine($"{Thread.CurrentThread.Name}");
-    return CountPrimes(2, 1_000_000_000);
-}, TaskCreationOptions.LongRunning);
-
-t.Wait();
-```
+> [!NOTE]
+> Łączenie wielu wywołań `ContinueWith` wraz z obsługą wyjątków szybko staje się rozwlekłe i trudne do śledzenia. Nowoczesny C# rozwiązuje ten problem za pomocą słów kluczowych `async` i `await`, opisanych w części [Programowanie asynchroniczne]({{< ref "/lectures/09.concurrency/asynchronous-programming" >}}).
 
 > [!INFO]
 > Kod źródłowy:

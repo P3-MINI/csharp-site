@@ -77,8 +77,8 @@ weight: 10
 - [Zadania]({{< ref "09.concurrency/tasks" >}})
 - [Kontekst synchronizacji]({{< ref "09.concurrency/synchronization-context" >}})
 - [Programowanie asynchroniczne]({{< ref "09.concurrency/asynchronous-programming" >}})
-- [Parallel]({{< ref "09.concurrency/parallel" >}})
 - [Asynchroniczne sekwencje]({{< ref "09.concurrency/asynchronous-streams" >}})
+- [Parallel]({{< ref "09.concurrency/parallel" >}})
 
 ## Komunikacja międzyprocesowa
 

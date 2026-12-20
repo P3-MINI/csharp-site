@@ -4,7 +4,7 @@ class Program
 {
     private static async Task Main()
     {
-        var cancellationSource = new CancellationTokenSource(5000);
+        using var cancellationSource = new CancellationTokenSource(5000);
         try
         {
             List<int> primes = await GetPrimesAsync(2, cancellationSource.Token);

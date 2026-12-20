@@ -142,6 +142,9 @@ static void Main()
 }
 ```
 
+> [!NOTE]
+> Ponieważ okno czasowe między sprawdzeniem `_done` a ustawieniem `_done = true` jest bardzo wąskie, pojedyncze uruchomienie programu zazwyczaj wypisuje `Done` tylko raz. Aby niezawodnie odtworzyć dwukrotne wypisanie `Done`, można wstawić `Thread.Sleep(1)` tuż przed `_done = true` (`Thread.Yield()` również znacznie zwiększa szansę wystąpienia wyścigu) albo uruchomić test w pętli.
+
 ### Instrukcja `lock`
 
 W C# najprostszym prymitywem synchronizacji jest instrukcja `lock`, która gwarantuje, że dany blok kodu (sekcja krytyczna) zostanie wykonany w danym momencie tylko przez jeden wątek. Pozostałe wątki są blokowane, dopóki wątek, który wszedł do sekcji krytycznej, z niej nie wyjdzie.

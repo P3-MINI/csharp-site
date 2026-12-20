@@ -28,7 +28,7 @@ This transformation involves several steps:
 3.  Context Capture: If the operation is not complete, `await` captures the current `SynchronizationContext`. This is crucial in UI applications to return to the main thread.
 4.  `OnCompleted`: A "continuation" – the rest of the method – is registered. This code will be called in the future when the task completes.
 5.  Return to Context: Within the continuation, the captured context is checked. If it exists (e.g., in a desktop application), the rest of the code is posted (`Post`) to be executed in the location indicated by the synchronization context. Otherwise, the code is executed on a thread from the thread pool.
-6.  `GetResult()`: At the very end, the `GetResult()` method is called, which returns the result of the operation or throws an exception if the task ended in a faulted state.
+6.  `GetResult()`: At the very end, the `GetResult()` method is called, which returns the result of the operation or throws the original exception directly if the task ended in a faulted state (unlike `Wait()` and `.Result`, it does **not** wrap exceptions in `AggregateException`).
 
 ```csharp
 var awaiter = expression.GetAwaiter();
@@ -61,6 +61,9 @@ else
 ```
 
 > [!NOTE]
+> The code above is a conceptual illustration of the `await` flow. In practice, `TaskAwaiter.OnCompleted` handles capturing `SynchronizationContext.Current` internally, and the compiler lowers the `async` method into a state machine type implementing `IAsyncStateMachine` (a struct in Release builds, a class in Debug builds) rather than nested lambdas.
+
+> [!NOTE]
 > The default behavior of `await` capturing the context can be disabled by using `await expression.ConfigureAwait(false)`.
 
 Since .NET 8, `Task` and `Task<TResult>` also have a `ConfigureAwait(ConfigureAwaitOptions options)` overload, which accepts a combination of flags:
@@ -76,6 +79,9 @@ Task task = Task.Run(() => throw new InvalidOperationException("Boom"));
 await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 Console.WriteLine(task.Status); // Faulted
 ```
+
+> [!WARNING]
+> **Avoid blocking on asynchronous code (`.Wait()` / `.Result`) when a single-threaded `SynchronizationContext` is active** (e.g., on a UI thread or inside `MySynchronizationContext`). Doing so causes a **deadlock**: the thread blocks waiting for the task to finish, while the task's `await` continuation is posted back to that same blocked thread and can never run. Use `await` all the way up ("async all the way"), and use `ConfigureAwait(false)` in library code that does not need the caller's context.
 
 > [!INFO]
 > An example illustrating thread switching:
@@ -130,9 +136,6 @@ async Task<int> GetPrimesCountAsync()
 
 > [!NOTE] 
 > Lambda expressions can also be asynchronous. The same rules apply to them as to regular async methods.
-
-> [!NOTE]
-> C# also supports asynchronous streams through the `IAsyncEnumerable` interface and the `await foreach` construct. Although `yield return` within an iterator block is always synchronous, the entire iterator can fetch data asynchronously, suspending its execution between elements.
 
 > [!INFO]
 > An example of a windowed application with an asynchronous call:
@@ -205,6 +208,7 @@ int[] primesCounts = await Task.WhenAll(task1, task2);
 
 *   If `Task.WhenAll` receives a collection of `Task` objects, it returns a `Task`.
 *   If it receives a collection of `Task<TResult>` objects, it returns a `Task<TResult[]>`, which is a task whose result is an array of results from all the completed tasks (in the same order as the input tasks).
+*   If multiple input tasks fault, `await Task.WhenAll(...)` rethrows only the **first** exception. All exceptions are still available on the returned task's `Exception` property (`AggregateException`).
 
 ### `Task.WhenAny`
 
@@ -221,25 +225,8 @@ Console.WriteLine($"Primes: {await completedTask}");
 *   The outer `Task` completes when any task from the collection completes.
 *   The result of the outer `Task` is the inner `Task` that just completed. You need to unwrap it (e.g., with another `await`) to get its result.
 
-### `Task.WhenEach`
-
-`Task.WhenEach` (.NET 9) returns an asynchronous sequence (`IAsyncEnumerable<Task<TResult>>`, or `IAsyncEnumerable<Task>`) that yields the provided tasks in the order in which they complete. This allows processing results as soon as they are available, without repeatedly calling `Task.WhenAny` and removing the completed task from a list.
-
-```csharp
-Task<int>[] tasks =
-[
-    CountPrimesAsync(0, 3_000_000),
-    CountPrimesAsync(3_000_000, 4_000_000),
-    CountPrimesAsync(4_000_000, 5_000_000)
-];
-
-await foreach (Task<int> completedTask in Task.WhenEach(tasks))
-{
-    Console.WriteLine($"Primes: {await completedTask}");
-}
-```
-
-The yielded tasks have already completed, so `await` returns the result immediately (or throws the exception the task ended with). The `await foreach` statement is described in [Asynchronous Sequences]({{< ref "/lectures/09.concurrency/asynchronous-streams" >}}).
+> [!NOTE]
+> Since .NET 9, `Task.WhenEach` lets you process tasks as each completes using `await foreach` without manually looping over `Task.WhenAny`. It is covered in [Asynchronous Sequences]({{< ref "/lectures/09.concurrency/asynchronous-streams#taskwheneach" >}}).
 
 ## Cancelling Tasks
 
@@ -262,7 +249,7 @@ class Program
 {
     private static async Task Main()
     {
-        var cancellationSource = new CancellationTokenSource(5000);
+        using var cancellationSource = new CancellationTokenSource(5000);
         try
         {
             List<int> primes = await GetPrimesAsync(2, cancellationSource.Token);
